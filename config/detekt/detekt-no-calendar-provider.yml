@@ -1,0 +1,5 @@
+style:
+  ForbiddenImport:
+    active: true
+    # Keeps CalendarContract strictly encapsulated inside :data:calendar-provider.
+    forbiddenPatterns: '^android\.provider\.CalendarContract'

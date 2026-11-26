@@ -1,0 +1,231 @@
+package com.shiftcalendar.app.ui.components
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.shiftcalendar.core.domain.model.CalendarAccountCategory
+import com.shiftcalendar.core.domain.model.CalendarDescriptor
+
+@Immutable
+data class DetectedCalendarApps(
+    val hasGoogleCalendar: Boolean = false,
+    val hasOutlook: Boolean = false,
+    val hasDavx5: Boolean = false,
+)
+
+data class CalendarDisplayGroup(
+    val category: CalendarAccountCategory,
+    val title: String,
+    val calendars: List<CalendarDescriptor>,
+)
+
+fun groupCalendarsByCategory(calendars: List<CalendarDescriptor>): List<CalendarDisplayGroup> {
+    val grouped = calendars.groupBy { cal -> cal.category }
+    return listOf(
+        CalendarAccountCategory.LOCAL to "On this device (Local)",
+        CalendarAccountCategory.GOOGLE to "Google",
+        CalendarAccountCategory.OUTLOOK to "Outlook / Exchange",
+        CalendarAccountCategory.OTHER to "Other calendars",
+    ).mapNotNull { (category, title) ->
+        val items = grouped[category].orEmpty()
+        if (items.isEmpty()) null else CalendarDisplayGroup(category, title, items)
+    }
+}
+
+fun hasWritableLocalCalendar(calendars: List<CalendarDescriptor>): Boolean =
+    calendars.any { cal -> cal.isWritable && cal.category == CalendarAccountCategory.LOCAL }
+
+fun detectInstalledCalendarApps(context: Context): DetectedCalendarApps =
+    DetectedCalendarApps(
+        hasGoogleCalendar = isPackageInstalled(context, GOOGLE_CALENDAR_PKG),
+        hasOutlook = isPackageInstalled(context, OUTLOOK_PKG),
+        hasDavx5 = isPackageInstalled(context, DAVX5_PKG),
+    )
+
+@Composable
+fun CalendarSyncHelpDialog(
+    detectedApps: DetectedCalendarApps,
+    hasOutlookCalendar: Boolean,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    showCreateLocalAction: Boolean = false,
+    onCreateLocalCalendar: (() -> Unit)? = null,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = modifier.testTag("calendar_sync_help_dialog"),
+        title = {
+            Text(
+                text = "Calendar Sync Guide",
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "ShiftStamp reads and writes directly through your device's calendars:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (detectedApps.hasOutlook || hasOutlookCalendar) {
+                    val outlookBody =
+                        if (hasOutlookCalendar) {
+                            "Your Outlook calendar is connected. Select it in the picker to sync " +
+                                "shifts with Microsoft 365."
+                        } else {
+                            "Outlook is installed on this phone, but its calendars aren't shared yet. " +
+                                "Open Outlook > Settings > select your account > turn on Sync " +
+                                "calendars, then tap Refresh."
+                        }
+                    SyncTipCard(title = "Outlook for Android", body = outlookBody)
+                }
+                if (detectedApps.hasGoogleCalendar || !detectedApps.hasOutlook) {
+                    SyncTipCard(
+                        title = "Google Calendar",
+                        body =
+                            "Pick any calendar under your Google account to sync across phones and the web. " +
+                                "Creating a dedicated 'Shifts' calendar in Google Calendar keeps shifts organized.",
+                    )
+                }
+                if (detectedApps.hasDavx5) {
+                    SyncTipCard(
+                        title = "DAVx5 / CalDAV",
+                        body = "Your DAVx5 calendars appear automatically after syncing in the DAVx5 app.",
+                    )
+                }
+                LocalCalendarTipCard(
+                    showCreateLocalAction = showCreateLocalAction,
+                    onCreateLocalCalendar = onCreateLocalCalendar,
+                    onDismiss = onDismiss,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = "Got it")
+            }
+        },
+    )
+}
+
+@Composable
+private fun LocalCalendarTipCard(
+    showCreateLocalAction: Boolean,
+    onCreateLocalCalendar: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = "On this device (Local)",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text =
+                    "Local calendars stay strictly on this phone with zero cloud sync and work with offline " +
+                        "calendar apps like Etar or Fossify Calendar.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (showCreateLocalAction && onCreateLocalCalendar != null) {
+                OutlinedButton(
+                    onClick = {
+                        onCreateLocalCalendar()
+                        onDismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("sync_help_create_local_btn"),
+                ) {
+                    Text(text = "Create local 'Shifts' calendar")
+                }
+            } else {
+                Text(
+                    text =
+                        "A local calendar is already available on this device — select it under " +
+                            "'On this device (Local)'.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncTipCard(
+    title: String,
+    body: String,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun isPackageInstalled(
+    context: Context,
+    packageName: String,
+): Boolean =
+    try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageInfo(
+                packageName,
+                PackageManager.PackageInfoFlags.of(0L),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(packageName, 0)
+        }
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
+private const val GOOGLE_CALENDAR_PKG = "com.google.android.calendar"
+private const val OUTLOOK_PKG = "com.microsoft.office.outlook"
+private const val DAVX5_PKG = "at.bitfire.davdroid"

@@ -1,0 +1,238 @@
+build:
+  maxIssues: 0
+  excludeCorrectable: false
+
+config:
+  validation: true
+  warningsAsErrors: true
+  checkExhaustiveness: false
+
+processors:
+  active: true
+
+console-reports:
+  active: true
+
+complexity:
+  active: true
+  CyclomaticComplexMethod:
+    active: true
+    threshold: 15
+  LongMethod:
+    active: true
+    threshold: 60
+    excludes: ['**/test/**', '**/androidTest/**']
+    ignoreAnnotated: ['Composable']
+  LongParameterList:
+    active: true
+    functionThreshold: 7
+    constructorThreshold: 8
+    ignoreDefaultParameters: true
+    ignoreDataClasses: true
+    ignoreAnnotated: ['Composable']
+  NestedBlockDepth:
+    active: true
+    threshold: 4
+  TooManyFunctions:
+    active: true
+    thresholdInFiles: 15
+    thresholdInClasses: 15
+    thresholdInInterfaces: 12
+    thresholdInObjects: 15
+    thresholdInEnums: 11
+    excludes: ['**/test/**', '**/androidTest/**']
+
+coroutines:
+  active: true
+  GlobalCoroutineUsage:
+    active: true
+  InjectDispatcher:
+    active: true
+  RedundantSuspendModifier:
+    active: true
+  SleepInsteadOfDelay:
+    active: true
+  SuspendFunWithCoroutineScopeReceiver:
+    active: true
+  SuspendFunWithFlowReturnType:
+    active: true
+
+empty-blocks:
+  active: true
+  EmptyCatchBlock:
+    active: true
+    allowedExceptionNameRegex: '^$' # Never swallow exceptions silently
+
+exceptions:
+  active: true
+  PrintStackTrace:
+    active: true
+  RethrowCaughtException:
+    active: true
+  SwallowedException:
+    active: true
+    ignoredExceptionTypes: []
+  TooGenericExceptionCaught:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**']
+    exceptionNames:
+      - Error
+      - Exception
+      - RuntimeException
+      - Throwable
+  TooGenericExceptionThrown:
+    active: true
+
+naming:
+  active: true
+  FunctionNaming:
+    active: true
+    ignoreAnnotated: ['Composable']
+    excludes: ['**/test/**', '**/androidTest/**']
+  TopLevelPropertyNaming:
+    active: true
+    constantPattern: '[A-Z][A-Za-z0-9_]*'
+
+performance:
+  active: true
+  ArrayPrimitive:
+    active: true
+  ForEachOnRange:
+    active: true
+  SpreadOperator:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**']
+
+potential-bugs:
+  active: true
+  CastToNullableType:
+    active: true
+  IgnoredReturnValue:
+    active: true
+  LateinitUsage:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**']
+    ignoreAnnotated: ['Inject']
+  MapGetWithNotNullAssertionOperator:
+    active: true
+  NullableToStringCall:
+    active: true
+  UnsafeCallOnNullableType:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**']
+  UnsafeCast:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**']
+
+style:
+  active: true
+  ExplicitItLambdaParameter:
+    active: true
+  ForbiddenImport:
+    active: true
+    # Note: Do NOT override `imports` in module overlay configs (Detekt replaces lists).
+    # Module overlays use `forbiddenPatterns` instead so both checks apply.
+    imports:
+      - value: 'java.util.Date'
+        reason: 'Use java.time (LocalDate, LocalTime, Instant, ZonedDateTime).'
+      - value: 'java.util.Calendar'
+        reason: 'Use java.time exclusively.'
+      - value: 'java.text.SimpleDateFormat'
+        reason: 'Use java.time.format.DateTimeFormatter.'
+      - value: 'androidx.lifecycle.LiveData'
+        reason: 'Use Kotlin Flow / StateFlow instead of LiveData.'
+      - value: 'androidx.lifecycle.MutableLiveData'
+        reason: 'Use Kotlin MutableStateFlow instead of MutableLiveData.'
+      - value: 'android.os.AsyncTask'
+        reason: 'Deprecated. Use Kotlin Coroutines.'
+      - value: 'android.os.Handler'
+        reason: 'Use Kotlin Coroutines instead of Handler.'
+      - value: 'kotlinx.coroutines.GlobalScope'
+        reason: 'Use structured concurrency (viewModelScope or injected CoroutineScope).'
+      - value: 'com.google.android.gms.auth.*'
+        reason: 'GoogleSignIn / PlayServicesAuth is banned in v0.4 (CalendarContract backend).'
+      - value: 'com.google.api.services.calendar.*'
+        reason: 'Direct Google Calendar REST client is banned in v0.4.'
+      - value: 'android.provider.CalendarContract.ExtendedProperties'
+        reason: 'Never write ExtendedProperties via CalendarContract; use [shiftcal:v1] description metadata.'
+  ForbiddenMethodCall:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**']
+    methods:
+      - value: 'kotlin.io.print'
+        reason: 'Do not write raw stdout prints in production code.'
+      - value: 'kotlin.io.println'
+        reason: 'Do not write raw stdout prints in production code.'
+      - value: 'kotlinx.coroutines.runBlocking'
+        reason: 'runBlocking is banned in production code.'
+  MagicNumber:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**']
+    ignoreNumbers: ['-1', '0', '1', '2']
+    ignoreHashCodeFunction: true
+    ignorePropertyDeclaration: true
+    ignoreLocalVariableDeclaration: false
+    ignoreConstantDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreAnnotation: false
+    ignoreNamedArgument: true
+    ignoreEnums: true
+    ignoreRanges: false
+    ignoreExtensionFunctions: true
+  ReturnCount:
+    active: true
+    max: 3
+    excludeGuardClauses: true
+  UnusedImports:
+    active: true
+  UnusedPrivateMember:
+    active: true
+    ignoreAnnotated: ['Preview']
+  WildcardImport:
+    active: true
+
+# Jetpack Compose Rules (io.nlopez.compose.rules:detekt:0.4.28)
+# All default-active rules remain active via buildUponDefaultConfig = true;
+# key stability and hygiene rules are explicitly locked on below.
+Compose:
+  ComposableNaming:
+    active: true
+  ComposableParamOrder:
+    active: true
+  CompositionLocalAllowlist:
+    active: true
+  ContentEmitterReturningValues:
+    active: true
+  ModifierClickableOrder:
+    active: true
+  ModifierComposable:
+    active: true
+  ModifierMissing:
+    active: true
+    checkModifiersForVisibility: 'only_public'
+  ModifierNotUsedAtRoot:
+    active: true
+  ModifierReused:
+    active: true
+  ModifierWithoutDefault:
+    active: true
+  MultipleEmitters:
+    active: true
+  MutableParams:
+    active: true
+  MutableStateAutoboxing:
+    active: true
+  MutableStateParam:
+    active: true
+  PreviewPublic:
+    active: true
+  RememberContentMissing:
+    active: true
+  RememberMissing:
+    active: true
+  UnstableCollections:
+    active: true
+  ViewModelForwarding:
+    active: true
+  ViewModelInjection:
+    active: true

@@ -1,0 +1,5 @@
+style:
+  ForbiddenImport:
+    active: true
+    # Guarantees :core:domain stays 100% pure Kotlin JVM with zero Android, DI, or serialization leaks.
+    forbiddenPatterns: '^(android\.|androidx\.|dagger\.|javax\.inject\.|kotlinx\.serialization\.)'

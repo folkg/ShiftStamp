@@ -1,0 +1,336 @@
+package com.shiftcalendar.app.ui.home
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EditCalendar
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kizitonwose.calendar.compose.rememberCalendarState
+import com.kizitonwose.calendar.core.OutDateStyle
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+
+@Composable
+fun HomeRoute(
+    onNavigateToShiftTypes: () -> Unit,
+    modifier: Modifier = Modifier,
+    onNavigateToSettings: (() -> Unit)? = null,
+    onRequestCalendarPermission: (() -> Unit)? = null,
+    viewModel: HomeViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    HomeScreen(
+        uiState = uiState,
+        onAction = viewModel::onAction,
+        onNavigateToShiftTypes = onNavigateToShiftTypes,
+        onNavigateToSettings = onNavigateToSettings,
+        onRequestCalendarPermission = onRequestCalendarPermission,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun HomeScreen(
+    uiState: HomeUiState,
+    onAction: (HomeAction) -> Unit,
+    onNavigateToShiftTypes: () -> Unit,
+    modifier: Modifier = Modifier,
+    onNavigateToSettings: (() -> Unit)? = null,
+    onRequestCalendarPermission: (() -> Unit)? = null,
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val currentOnAction by rememberUpdatedState(onAction)
+    val firstDayOfWeek = remember(uiState.weekStart) { resolveFirstDayOfWeek(uiState.weekStart) }
+    val initialMonth = remember { uiState.visibleMonth }
+    val startMonth = remember(initialMonth) { initialMonth.minusYears(MONTH_RANGE_YEARS) }
+    val endMonth = remember(initialMonth) { initialMonth.plusYears(MONTH_RANGE_YEARS) }
+    val calendarState =
+        rememberCalendarState(
+            startMonth = startMonth,
+            endMonth = endMonth,
+            firstVisibleMonth = initialMonth,
+            firstDayOfWeek = firstDayOfWeek,
+            outDateStyle = OutDateStyle.EndOfRow,
+        )
+    val displayedMonth by
+        remember(calendarState) {
+            derivedStateOf {
+                calendarState.layoutInfo.mostVisibleYearMonth() ?: calendarState.firstVisibleMonth.yearMonth
+            }
+        }
+
+    LaunchedEffect(uiState.scrollRequestId) {
+        if (uiState.scrollRequestId > 0L) {
+            calendarState.animateScrollToMonth(uiState.visibleMonth)
+        }
+    }
+
+    LaunchedEffect(calendarState) {
+        snapshotFlow {
+            calendarState.isScrollInProgress to
+                (calendarState.layoutInfo.mostVisibleYearMonth() ?: calendarState.firstVisibleMonth.yearMonth)
+        }.filter { (scrolling, _) -> !scrolling }
+            .map { (_, month) -> month }
+            .distinctUntilChanged()
+            .collect { month -> currentOnAction(HomeAction.VisibleMonthChanged(month)) }
+    }
+
+    LaunchedEffect(uiState.snackbar?.id) {
+        val currentSnackbar = uiState.snackbar ?: return@LaunchedEffect
+        val result =
+            snackbarHostState.showSnackbar(
+                message = currentSnackbar.message,
+                actionLabel = if (currentSnackbar.canUndo) "Undo" else null,
+                duration = SnackbarDuration.Short,
+            )
+        if (result == SnackbarResult.ActionPerformed) {
+            currentOnAction(HomeAction.UndoSnackbar)
+        } else {
+            currentOnAction(HomeAction.DismissSnackbar)
+        }
+    }
+
+    BackHandler(enabled = uiState.entryMode !is HomeEntryMode.View) {
+        onAction(HomeAction.ExitEntryMode)
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                HomeTopBar(
+                    uiState = uiState,
+                    onAction = onAction,
+                    onNavigateToShiftTypes = onNavigateToShiftTypes,
+                    onNavigateToSettings = onNavigateToSettings,
+                    displayedMonth = displayedMonth,
+                )
+            },
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            floatingActionButton = {
+                if (uiState.entryMode == HomeEntryMode.View && uiState.shiftTypes.isNotEmpty()) {
+                    ExtendedFloatingActionButton(
+                        onClick = { onAction(HomeAction.EnterStampMode) },
+                        icon = { Icon(imageVector = Icons.Filled.EditCalendar, contentDescription = null) },
+                        text = { Text(text = "Stamp") },
+                        modifier = Modifier.testTag("enter_stamp_btn"),
+                    )
+                }
+            },
+            bottomBar = {
+                HomeBottomBar(entryMode = uiState.entryMode, uiState = uiState, onAction = onAction)
+            },
+        ) { innerPadding ->
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+            ) {
+                ErrorBannerCard(
+                    errorBanner = uiState.errorBanner,
+                    onRequestPermission = onRequestCalendarPermission,
+                    onOpenSettings = onNavigateToSettings,
+                    onRetry = { onAction(HomeAction.RefreshData) },
+                )
+
+                if (uiState.shiftTypes.isEmpty()) {
+                    EmptyShiftTypesBanner(onNavigateToShiftTypes = onNavigateToShiftTypes)
+                }
+
+                uiState.upcomingShift?.let { upcoming ->
+                    NextUpcomingBanner(
+                        upcoming = upcoming,
+                        onClick = { onAction(HomeAction.JumpToUpcoming) },
+                    )
+                }
+
+                MonthGrid(
+                    data =
+                        MonthGridData(
+                            visibleMonth = uiState.visibleMonth,
+                            today = uiState.today,
+                            weekStart = uiState.weekStart,
+                            assignments = uiState.assignments,
+                            shiftTypesById = uiState.shiftTypesById,
+                            overlayEventsByDate = uiState.overlayEventsByDate,
+                            entryMode = uiState.entryMode,
+                        ),
+                    calendarState = calendarState,
+                    firstDayOfWeek = firstDayOfWeek,
+                    onAction = onAction,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                )
+            }
+        }
+
+        val detailDate = uiState.selectedDayDetailDate
+        if (detailDate != null) {
+            val assignment = uiState.assignments[detailDate]
+            DayDetailSheet(
+                date = detailDate,
+                assignment = assignment,
+                shiftType = assignment?.let { item -> uiState.shiftTypesById[item.typeId] },
+                allShiftTypes = uiState.shiftTypes,
+                overlayEvents = uiState.overlayEventsByDate[detailDate] ?: persistentListOf(),
+                onAction = onAction,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeBottomBar(
+    entryMode: HomeEntryMode,
+    uiState: HomeUiState,
+    onAction: (HomeAction) -> Unit,
+) {
+    when (entryMode) {
+        HomeEntryMode.View -> {
+            Unit
+        }
+
+        is HomeEntryMode.Stamp -> {
+            StampModeBar(
+                mode = entryMode,
+                shiftTypes = uiState.shiftTypes,
+                onAction = onAction,
+            )
+        }
+
+        is HomeEntryMode.MultiSelect -> {
+            MultiSelectBar(
+                mode = entryMode,
+                shiftTypes = uiState.shiftTypes,
+                onAction = onAction,
+            )
+        }
+
+        is HomeEntryMode.CopyPreview -> {
+            CopyPreviousMonthBar(
+                mode = entryMode,
+                onAction = onAction,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ErrorBannerCard(
+    errorBanner: HomeErrorBanner,
+    onRequestPermission: (() -> Unit)?,
+    onOpenSettings: (() -> Unit)?,
+    onRetry: () -> Unit,
+) {
+    when (errorBanner) {
+        HomeErrorBanner.None -> {
+            Unit
+        }
+
+        HomeErrorBanner.PermissionDenied -> {
+            BannerSurface(
+                message = "Calendar access was revoked. Grant permission to view and save shifts.",
+                actionLabel = if (onRequestPermission != null) "Grant" else "Retry",
+                onActionClick = onRequestPermission ?: onRetry,
+                tag = "error_permission_banner",
+            )
+        }
+
+        HomeErrorBanner.TargetCalendarMissing -> {
+            BannerSurface(
+                message = "Your selected shift calendar was removed externally. Pick another calendar.",
+                actionLabel = if (onOpenSettings != null) "Choose calendar" else "Retry",
+                onActionClick = onOpenSettings ?: onRetry,
+                tag = "error_missing_calendar_banner",
+            )
+        }
+
+        is HomeErrorBanner.ProviderFailure -> {
+            BannerSurface(
+                message = errorBanner.message,
+                actionLabel = "Retry",
+                onActionClick = onRetry,
+                tag = "error_provider_banner",
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyShiftTypesBanner(onNavigateToShiftTypes: () -> Unit) {
+    BannerSurface(
+        message = "No shift types yet. Create your first shift type to start entering shifts.",
+        actionLabel = "Add type",
+        onActionClick = onNavigateToShiftTypes,
+        tag = "empty_shift_types_banner",
+    )
+}
+
+@Composable
+private fun BannerSurface(
+    message: String,
+    actionLabel: String,
+    onActionClick: () -> Unit,
+    tag: String,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .testTag(tag),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onActionClick) {
+                Text(text = actionLabel)
+            }
+        }
+    }
+}
+
+private const val MONTH_RANGE_YEARS = 5L

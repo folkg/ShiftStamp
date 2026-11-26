@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Back up shift type templates and portable calendar preferences; synced events stay in the calendar -->
+    <include domain="database" path="shift_calendar.db" />
+    <include domain="file" path="datastore/shift_calendar_settings.preferences_pb" />
+</full-backup-content>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Back up shift type templates and portable calendar preferences; synced events stay in the calendar -->
+        <include domain="database" path="shift_calendar.db" />
+        <include domain="file" path="datastore/shift_calendar_settings.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="shift_calendar.db" />
+        <include domain="file" path="datastore/shift_calendar_settings.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>

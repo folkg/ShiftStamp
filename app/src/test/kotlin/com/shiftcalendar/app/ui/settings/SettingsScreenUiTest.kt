@@ -1,0 +1,90 @@
+package com.shiftcalendar.app.ui.settings
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.google.common.truth.Truth.assertThat
+import com.shiftcalendar.app.ui.theme.ShiftCalendarTheme
+import com.shiftcalendar.core.domain.model.ArgbColor
+import com.shiftcalendar.core.domain.model.CalendarDescriptor
+import com.shiftcalendar.core.domain.model.CalendarId
+import com.shiftcalendar.core.domain.model.WeekStartPreference
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class SettingsScreenUiTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun `renders provider info and updates target calendar, overlays, and week start`() {
+        val cal1 = CalendarDescriptor(CalendarId("1"), "Shifts", "user@gmail.com", ArgbColor(0xFF1E88E5.toInt()), true)
+        val cal2 =
+            CalendarDescriptor(CalendarId("2"), "Personal", "user@gmail.com", ArgbColor(0xFF00897B.toInt()), true)
+
+        var selectedTarget: CalendarId? = null
+        var toggledOverlay: CalendarId? = null
+        var selectedWeekStart: WeekStartPreference? = null
+
+        composeRule.setContent {
+            ShiftCalendarTheme {
+                SettingsScreen(
+                    uiState =
+                        SettingsUiState(
+                            targetCalendarId = cal1.id,
+                            targetCalendarSummary = "Shifts (user@gmail.com)",
+                            overlayCalendarIds = persistentSetOf(),
+                            overlaySummary = "None",
+                            weekStart = WeekStartPreference.SYSTEM,
+                            availableCalendars = persistentListOf(cal1, cal2),
+                        ),
+                    onBack = {},
+                    onSelectTargetCalendar = { id -> selectedTarget = id },
+                    onToggleOverlayCalendar = { id -> toggledOverlay = id },
+                    onRefreshCalendars = {},
+                    onSelectWeekStart = { pref -> selectedWeekStart = pref },
+                    onTriggerExport = {},
+                    onTriggerImport = {},
+                    onDismissStatus = {},
+                )
+            }
+        }
+
+        // Redundant top-level sync tips and technical storage rows are removed
+        composeRule.onNodeWithTag("settings_provider_row").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_sync_help_row").assertDoesNotExist()
+
+        // Open Shift Calendar picker, open Sync Tips stacked over it, dismiss tips -> picker stays open
+        composeRule.onNodeWithTag("settings_shift_calendar_row").performScrollTo().performClick()
+        composeRule.onNodeWithTag("target_calendar_picker_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_create_local_btn").assertDoesNotExist()
+        composeRule.onNodeWithTag("picker_sync_help_btn").performClick()
+        composeRule.onNodeWithTag("calendar_sync_help_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("sync_help_create_local_btn").assertIsDisplayed()
+        composeRule.onNodeWithText("Got it").performClick()
+        composeRule.onNodeWithTag("calendar_sync_help_dialog").assertDoesNotExist()
+        composeRule.onNodeWithTag("target_calendar_picker_dialog").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("settings_target_option_2").performClick()
+        assertThat(selectedTarget).isEqualTo(cal2.id)
+
+        // Toggle Overlay Calendar
+        composeRule.onNodeWithTag("settings_overlay_calendars_row").performClick()
+        composeRule.onNodeWithTag("settings_overlay_option_2").performClick()
+        composeRule.onNodeWithText("Done").performClick()
+        assertThat(toggledOverlay).isEqualTo(cal2.id)
+
+        // Change Week Start Day
+        composeRule.onNodeWithTag("settings_week_start_row").performClick()
+        composeRule.onNodeWithTag("week_start_option_MONDAY").performClick()
+        assertThat(selectedWeekStart).isEqualTo(WeekStartPreference.MONDAY)
+    }
+}
