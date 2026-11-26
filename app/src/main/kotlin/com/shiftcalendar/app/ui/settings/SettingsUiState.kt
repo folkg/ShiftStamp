@@ -19,6 +19,7 @@ data class SettingsStatusMessage(
 data class SettingsUiState(
     val targetCalendarId: CalendarId? = null,
     val targetCalendarSummary: String = "Not selected",
+    val isTargetCalendarReadOnly: Boolean = false,
     val overlayCalendarIds: ImmutableSet<CalendarId> = persistentSetOf(),
     val overlaySummary: String = "None",
     val weekStart: WeekStartPreference = WeekStartPreference.SYSTEM,

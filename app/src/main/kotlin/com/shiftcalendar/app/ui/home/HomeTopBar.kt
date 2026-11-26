@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,11 +69,17 @@ fun HomeTopBar(
     modifier: Modifier = Modifier,
     displayedMonth: YearMonth = uiState.visibleMonth,
 ) {
+    val topBarColors =
+        TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent,
+        )
     when (uiState.entryMode) {
         HomeEntryMode.View -> {
             ViewModeTopBar(
                 displayedMonth = displayedMonth,
                 today = uiState.today,
+                isReadOnlyCalendar = uiState.isReadOnlyCalendar,
                 onAction = onAction,
                 onNavigateToShiftTypes = onNavigateToShiftTypes,
                 onNavigateToSettings = onNavigateToSettings,
@@ -83,6 +91,7 @@ fun HomeTopBar(
             TopAppBar(
                 modifier = modifier,
                 title = { Text(text = "Stamp Mode") },
+                colors = topBarColors,
             )
         }
 
@@ -90,6 +99,7 @@ fun HomeTopBar(
             TopAppBar(
                 modifier = modifier,
                 title = { Text(text = "Select Days") },
+                colors = topBarColors,
             )
         }
 
@@ -97,6 +107,7 @@ fun HomeTopBar(
             TopAppBar(
                 modifier = modifier,
                 title = { Text(text = "Copy previous month") },
+                colors = topBarColors,
                 actions = {
                     TextButton(onClick = { onAction(HomeAction.ExitEntryMode) }) {
                         Text(text = "Cancel")
@@ -112,6 +123,7 @@ fun HomeTopBar(
 private fun ViewModeTopBar(
     displayedMonth: YearMonth,
     today: LocalDate,
+    isReadOnlyCalendar: Boolean,
     onAction: (HomeAction) -> Unit,
     onNavigateToShiftTypes: () -> Unit,
     onNavigateToSettings: (() -> Unit)?,
@@ -122,6 +134,11 @@ private fun ViewModeTopBar(
 
     TopAppBar(
         modifier = modifier,
+        colors =
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent,
+            ),
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -194,24 +211,26 @@ private fun ViewModeTopBar(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
             ) {
-                DropdownMenuItem(
-                    text = { Text(text = "Shift Types") },
-                    leadingIcon = { Icon(imageVector = Icons.Outlined.Style, contentDescription = null) },
-                    onClick = {
-                        menuExpanded = false
-                        onNavigateToShiftTypes()
-                    },
-                    modifier = Modifier.testTag("menu_shift_types"),
-                )
-                DropdownMenuItem(
-                    text = { Text(text = "Copy previous month") },
-                    leadingIcon = { Icon(imageVector = Icons.Outlined.ContentCopy, contentDescription = null) },
-                    onClick = {
-                        menuExpanded = false
-                        onAction(HomeAction.OpenCopyPreviousMonth)
-                    },
-                    modifier = Modifier.testTag("menu_copy_month"),
-                )
+                if (!isReadOnlyCalendar) {
+                    DropdownMenuItem(
+                        text = { Text(text = "Shift Types") },
+                        leadingIcon = { Icon(imageVector = Icons.Outlined.Style, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onNavigateToShiftTypes()
+                        },
+                        modifier = Modifier.testTag("menu_shift_types"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(text = "Copy previous month") },
+                        leadingIcon = { Icon(imageVector = Icons.Outlined.ContentCopy, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onAction(HomeAction.OpenCopyPreviousMonth)
+                        },
+                        modifier = Modifier.testTag("menu_copy_month"),
+                    )
+                }
                 if (onNavigateToSettings != null) {
                     DropdownMenuItem(
                         text = { Text(text = "Settings") },

@@ -75,6 +75,7 @@ data class MonthGridData(
     val shiftTypesById: ImmutableMap<ShiftTypeId, ShiftType>,
     val overlayEventsByDate: ImmutableMap<LocalDate, ImmutableList<ExternalCalendarEvent>>,
     val entryMode: HomeEntryMode,
+    val isReadOnly: Boolean = false,
 )
 
 @Immutable
@@ -118,6 +119,7 @@ data class HomeUiState(
     val today: LocalDate = LocalDate.now(),
     val weekStart: WeekStartPreference = WeekStartPreference.SYSTEM,
     val targetCalendarId: CalendarId? = null,
+    val isReadOnlyCalendar: Boolean = false,
     val shiftTypes: ImmutableList<ShiftType> = persistentListOf(),
     val shiftTypesById: ImmutableMap<ShiftTypeId, ShiftType> = persistentMapOf(),
     val assignments: ImmutableMap<LocalDate, ShiftAssignment> = persistentMapOf(),

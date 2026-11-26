@@ -134,4 +134,34 @@ class SettingsViewModelTest {
                     ?.text,
             ).isEqualTo("Local 'Shifts' calendar ready.")
         }
+
+    @Test
+    fun `isTargetCalendarReadOnly reflects whether selected shift calendar is writable`() =
+        runTest {
+            val readOnlyCal =
+                CalendarDescriptor(
+                    id = CalendarId("3"),
+                    displayName = "Shared Holidays",
+                    accountLabel = "holidays@group.calendar",
+                    color = ArgbColor(0xFF8E24AA.toInt()),
+                    isWritable = false,
+                )
+            val vm =
+                SettingsViewModel(
+                    settingsRepository = settingsRepo,
+                    calendarSource = FakeCalendarSource(listOf(cal1, cal2, readOnlyCal)),
+                    shiftTypeRepository = typeRepo,
+                    ioDispatcher = dispatcher,
+                )
+            advanceUntilIdle()
+            assertThat(vm.uiState.value.isTargetCalendarReadOnly).isFalse()
+
+            vm.selectTargetCalendar(readOnlyCal.id)
+            advanceUntilIdle()
+            assertThat(vm.uiState.value.isTargetCalendarReadOnly).isTrue()
+
+            vm.selectTargetCalendar(cal2.id)
+            advanceUntilIdle()
+            assertThat(vm.uiState.value.isTargetCalendarReadOnly).isFalse()
+        }
 }

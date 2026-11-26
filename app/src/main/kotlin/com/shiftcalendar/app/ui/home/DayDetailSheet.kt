@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shiftcalendar.app.ui.components.ReadOnlyCalendarBadge
 import com.shiftcalendar.app.ui.components.ShiftTimePickerDialog
 import com.shiftcalendar.core.domain.model.ExternalCalendarEvent
 import com.shiftcalendar.core.domain.model.MinutesOfDay
@@ -66,6 +67,7 @@ fun DayDetailSheet(
     overlayEvents: ImmutableList<ExternalCalendarEvent>,
     onAction: (HomeAction) -> Unit,
     modifier: Modifier = Modifier,
+    isReadOnly: Boolean = false,
 ) {
     var isEditingInstance by remember(date, assignment?.id) { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -83,21 +85,31 @@ fun DayDetailSheet(
                     .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = formatDateHeader(date),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = formatDateHeader(date),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (isReadOnly) {
+                    ReadOnlyCalendarBadge()
+                }
+            }
 
             ShiftSectionHeader(
                 assignment = assignment,
                 shiftType = shiftType,
                 isEditing = isEditingInstance,
+                isReadOnly = isReadOnly,
                 onToggleEdit = { isEditingInstance = !isEditingInstance },
                 onClear = { onAction(HomeAction.ClearDayFromDetail(date)) },
             )
 
-            if (isEditingInstance && assignment != null) {
+            if (!isReadOnly && isEditingInstance && assignment != null) {
                 InstanceEditForm(
                     assignment = assignment,
                     onSave = { schedule, availability, note ->
@@ -108,11 +120,13 @@ fun DayDetailSheet(
                 )
             }
 
-            QuickAssignRow(
-                selectedTypeId = assignment?.typeId,
-                shiftTypes = allShiftTypes,
-                onSelectType = { type -> onAction(HomeAction.AssignDayFromDetail(date, type)) },
-            )
+            if (!isReadOnly) {
+                QuickAssignRow(
+                    selectedTypeId = assignment?.typeId,
+                    shiftTypes = allShiftTypes,
+                    onSelectType = { type -> onAction(HomeAction.AssignDayFromDetail(date, type)) },
+                )
+            }
 
             HorizontalDivider()
 
@@ -128,6 +142,7 @@ private fun ShiftSectionHeader(
     assignment: ShiftAssignment?,
     shiftType: ShiftType?,
     isEditing: Boolean,
+    isReadOnly: Boolean,
     onToggleEdit: () -> Unit,
     onClear: () -> Unit,
 ) {
@@ -191,15 +206,17 @@ private fun ShiftSectionHeader(
                         }
                     }
                 }
-                IconButton(
-                    onClick = onClear,
-                    modifier = Modifier.testTag("remove_shift_btn"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Delete,
-                        contentDescription = "Remove shift",
-                        tint = MaterialTheme.colorScheme.error,
-                    )
+                if (!isReadOnly) {
+                    IconButton(
+                        onClick = onClear,
+                        modifier = Modifier.testTag("remove_shift_btn"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Delete,
+                            contentDescription = "Remove shift",
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
             Text(
@@ -221,11 +238,13 @@ private fun ShiftSectionHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            OutlinedButton(
-                onClick = onToggleEdit,
-                modifier = Modifier.testTag("edit_instance_btn"),
-            ) {
-                Text(text = if (isEditing) "Hide editor" else "Edit details")
+            if (!isReadOnly) {
+                OutlinedButton(
+                    onClick = onToggleEdit,
+                    modifier = Modifier.testTag("edit_instance_btn"),
+                ) {
+                    Text(text = if (isEditing) "Hide editor" else "Edit details")
+                }
             }
         }
     }
@@ -239,10 +258,12 @@ private fun QuickAssignRow(
     onSelectType: (ShiftType) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val assignHeaderText = if (selectedTypeId == null) "Assign shift" else "Switch shift"
         Text(
-            text = "Assign or switch shift",
+            text = assignHeaderText,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("detail_assign_header"),
         )
         FlowRow(
             modifier = Modifier.fillMaxWidth(),

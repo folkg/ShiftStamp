@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
@@ -322,6 +323,23 @@ private fun isPackageInstalled(
         false
     }
 
+@Composable
+fun ReadOnlyCalendarBadge(modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(READ_ONLY_BADGE_CORNER_DP.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = modifier.testTag("read_only_badge"),
+    ) {
+        Text(
+            text = "View only",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+}
+
+private const val READ_ONLY_BADGE_CORNER_DP = 6
 private const val LINK_ICON_SIZE_DP = 16
 private const val GOOGLE_CALENDAR_PKG = "com.google.android.calendar"
 private const val OUTLOOK_PKG = "com.microsoft.office.outlook"

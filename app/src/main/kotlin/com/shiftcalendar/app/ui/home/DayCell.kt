@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -58,112 +60,144 @@ import java.time.LocalDate
 fun DayCell(
     day: CalendarDay,
     isToday: Boolean,
+    isWeekend: Boolean,
+    isEndOfWeek: Boolean,
     assignment: ShiftAssignment?,
     shiftType: ShiftType?,
     overlayEvents: ImmutableList<ExternalCalendarEvent>,
     cellModeState: DayCellModeState,
     onTap: (LocalDate) -> Unit,
-    onLongPress: (LocalDate) -> Unit,
+    onLongPress: ((LocalDate) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val isInMonth = day.position == DayPosition.MonthDate
-    val cellShape = RoundedCornerShape(CELL_CORNER_DP.dp)
     val description = buildCellContentDescription(day.date, assignment, shiftType, overlayEvents.size)
+    val hairlineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = HAIRLINE_ALPHA)
+    val baseBackgroundColor =
+        when {
+            isToday && cellModeState == DayCellModeState.Normal -> {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = TODAY_CELL_BG_ALPHA)
+            }
 
-    Column(
+            isWeekend && cellModeState == DayCellModeState.Normal -> {
+                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = WEEKEND_BG_ALPHA)
+            }
+
+            else -> {
+                Color.Transparent
+            }
+        }
+
+    Box(
         modifier =
             modifier
                 .fillMaxSize()
-                .padding(1.dp)
-                .clip(cellShape)
-                .cellBorder(cellModeState)
+                .background(baseBackgroundColor)
+                .drawBehind {
+                    val strokePx = HAIRLINE_WIDTH_DP.dp.toPx()
+                    val halfStroke = strokePx / HALF_DIVISOR
+                    drawLine(
+                        color = hairlineColor,
+                        start = Offset(x = 0f, y = size.height - halfStroke),
+                        end = Offset(x = size.width, y = size.height - halfStroke),
+                        strokeWidth = strokePx,
+                    )
+                    if (!isEndOfWeek) {
+                        drawLine(
+                            color = hairlineColor,
+                            start = Offset(x = size.width - halfStroke, y = 0f),
+                            end = Offset(x = size.width - halfStroke, y = size.height),
+                            strokeWidth = strokePx,
+                        )
+                    }
+                }.cellModeOverlay(cellModeState)
                 .combinedClickable(
                     onClick = { onTap(day.date) },
-                    onLongClick = { onLongPress(day.date) },
-                ).alpha(if (isInMonth) 1f else OUT_OF_MONTH_ALPHA)
-                .padding(horizontal = 3.dp, vertical = 3.dp)
-                .testTag("day_${day.date}")
+                    onLongClick = onLongPress?.let { handler -> { handler(day.date) } },
+                ).testTag("day_${day.date}")
                 .semantics { contentDescription = description },
     ) {
-        DayCellHeader(
-            dayNumber = day.date.dayOfMonth,
-            isToday = isToday,
-            isOvernight = (assignment?.schedule as? ShiftSchedule.Timed)?.crossesMidnight == true,
-            hasNote = !assignment?.note.isNullOrBlank(),
-            cellModeState = cellModeState,
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        HeroShiftTile(
-            assignment = assignment,
-            shiftType = shiftType,
-            cellModeState = cellModeState,
+        Column(
             modifier =
                 Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-        )
-        OverlayEventsStrip(overlayEvents = overlayEvents)
+                    .fillMaxSize()
+                    .alpha(if (isInMonth) 1f else OUT_OF_MONTH_ALPHA)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+        ) {
+            DayCellHeader(
+                dayNumber = day.date.dayOfMonth,
+                isToday = isToday,
+                isOvernight = (assignment?.schedule as? ShiftSchedule.Timed)?.crossesMidnight == true,
+                hasNote = !assignment?.note.isNullOrBlank(),
+                cellModeState = cellModeState,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            HeroShiftTile(
+                assignment = assignment,
+                shiftType = shiftType,
+                cellModeState = cellModeState,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+            )
+            OverlayEventsStrip(overlayEvents = overlayEvents)
+        }
     }
 }
 
 @Composable
-private fun Modifier.cellBorder(cellModeState: DayCellModeState): Modifier =
-    when (cellModeState) {
+private fun Modifier.cellModeOverlay(cellModeState: DayCellModeState): Modifier {
+    val highlightShape = RoundedCornerShape(HIGHLIGHT_CORNER_DP.dp)
+    return when (cellModeState) {
         DayCellModeState.Normal -> {
-            border(
-                width = 0.5.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = CELL_OUTLINE_ALPHA),
-                shape = RoundedCornerShape(CELL_CORNER_DP.dp),
-            )
+            this
         }
 
         DayCellModeState.StampCursor -> {
-            background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = CURSOR_BG_ALPHA))
-                .border(
-                    width = 2.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(CELL_CORNER_DP.dp),
-                )
+            background(
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = CURSOR_BG_ALPHA),
+                shape = highlightShape,
+            ).border(
+                width = 2.dp,
+                color = MaterialTheme.colorScheme.primary,
+                shape = highlightShape,
+            )
         }
 
         DayCellModeState.MultiSelected -> {
-            background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = SELECTED_BG_ALPHA))
-                .border(
-                    width = 2.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(CELL_CORNER_DP.dp),
-                )
+            background(
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = SELECTED_BG_ALPHA),
+                shape = highlightShape,
+            ).border(
+                width = 2.dp,
+                color = MaterialTheme.colorScheme.primary,
+                shape = highlightShape,
+            )
         }
 
         is DayCellModeState.CopyProposed -> {
-            background(
+            val fillColor =
                 if (cellModeState.isExcluded) {
                     Color.Transparent
                 } else {
                     MaterialTheme.colorScheme.secondaryContainer.copy(alpha = CURSOR_BG_ALPHA)
-                },
-            ).border(
-                width = if (cellModeState.isExcluded) 1.dp else 1.5.dp,
-                color =
-                    when {
-                        cellModeState.isExcluded -> {
-                            MaterialTheme.colorScheme.outline.copy(
-                                alpha = CELL_OUTLINE_ALPHA,
-                            )
-                        }
-
-                        cellModeState.willOverwrite -> {
-                            MaterialTheme.colorScheme.tertiary
-                        }
-
-                        else -> {
-                            MaterialTheme.colorScheme.secondary
-                        }
-                    },
-                shape = RoundedCornerShape(CELL_CORNER_DP.dp),
-            )
+                }
+            val borderColor =
+                when {
+                    cellModeState.isExcluded -> MaterialTheme.colorScheme.outline.copy(alpha = CELL_OUTLINE_ALPHA)
+                    cellModeState.willOverwrite -> MaterialTheme.colorScheme.tertiary
+                    else -> MaterialTheme.colorScheme.secondary
+                }
+            background(color = fillColor, shape = highlightShape)
+                .border(
+                    width = if (cellModeState.isExcluded) 1.dp else COPY_BORDER_WIDTH_DP.dp,
+                    color = borderColor,
+                    shape = highlightShape,
+                )
         }
     }
+}
 
 @Composable
 private fun DayCellHeader(
@@ -371,8 +405,14 @@ private fun buildCellContentDescription(
     }
 }
 
-private const val CELL_CORNER_DP = 8
-private const val TILE_CORNER_DP = 6
+private const val HIGHLIGHT_CORNER_DP = 8
+private const val TILE_CORNER_DP = 9
+private const val HAIRLINE_WIDTH_DP = 0.5f
+private const val COPY_BORDER_WIDTH_DP = 1.5f
+private const val HALF_DIVISOR = 2f
+private const val HAIRLINE_ALPHA = 0.65f
+private const val TODAY_CELL_BG_ALPHA = 0.22f
+private const val WEEKEND_BG_ALPHA = 0.55f
 private const val TODAY_BADGE_DP = 22
 private const val DAY_NUMBER_SP = 11
 private const val SHIFT_CODE_SP = 12

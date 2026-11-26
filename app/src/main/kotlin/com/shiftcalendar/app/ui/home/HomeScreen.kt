@@ -77,7 +77,6 @@ fun HomeScreen(
     onRequestCalendarPermission: (() -> Unit)? = null,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    val currentOnAction by rememberUpdatedState(onAction)
     val firstDayOfWeek = remember(uiState.weekStart) { resolveFirstDayOfWeek(uiState.weekStart) }
     val initialMonth = remember { uiState.visibleMonth }
     val startMonth = remember(initialMonth) { initialMonth.minusYears(MONTH_RANGE_YEARS) }
@@ -97,36 +96,14 @@ fun HomeScreen(
             }
         }
 
-    LaunchedEffect(uiState.scrollRequestId) {
-        if (uiState.scrollRequestId > 0L) {
-            calendarState.animateScrollToMonth(uiState.visibleMonth)
-        }
-    }
-
-    LaunchedEffect(calendarState) {
-        snapshotFlow {
-            calendarState.isScrollInProgress to
-                (calendarState.layoutInfo.mostVisibleYearMonth() ?: calendarState.firstVisibleMonth.yearMonth)
-        }.filter { (scrolling, _) -> !scrolling }
-            .map { (_, month) -> month }
-            .distinctUntilChanged()
-            .collect { month -> currentOnAction(HomeAction.VisibleMonthChanged(month)) }
-    }
-
-    LaunchedEffect(uiState.snackbar?.id) {
-        val currentSnackbar = uiState.snackbar ?: return@LaunchedEffect
-        val result =
-            snackbarHostState.showSnackbar(
-                message = currentSnackbar.message,
-                actionLabel = if (currentSnackbar.canUndo) "Undo" else null,
-                duration = SnackbarDuration.Short,
-            )
-        if (result == SnackbarResult.ActionPerformed) {
-            currentOnAction(HomeAction.UndoSnackbar)
-        } else {
-            currentOnAction(HomeAction.DismissSnackbar)
-        }
-    }
+    HomeScreenEffects(
+        calendarState = calendarState,
+        snackbarHostState = snackbarHostState,
+        scrollRequestId = uiState.scrollRequestId,
+        visibleMonth = uiState.visibleMonth,
+        snackbar = uiState.snackbar,
+        onAction = onAction,
+    )
 
     BackHandler(enabled = uiState.entryMode !is HomeEntryMode.View) {
         onAction(HomeAction.ExitEntryMode)
@@ -134,6 +111,7 @@ fun HomeScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             topBar = {
                 HomeTopBar(
                     uiState = uiState,
@@ -144,32 +122,10 @@ fun HomeScreen(
                 )
             },
             floatingActionButton = {
-                AnimatedVisibility(
-                    visible =
-                        uiState.entryMode == HomeEntryMode.View &&
-                            uiState.shiftTypes.isNotEmpty() &&
-                            uiState.snackbar == null,
-                    enter =
-                        fadeIn(animationSpec = tween(FAB_ENTER_ANIM_MS)) +
-                            scaleIn(
-                                animationSpec = tween(FAB_ENTER_ANIM_MS),
-                                initialScale = FAB_ANIM_SCALE,
-                            ),
-                    exit =
-                        fadeOut(animationSpec = tween(FAB_EXIT_ANIM_MS)) +
-                            scaleOut(
-                                animationSpec = tween(FAB_EXIT_ANIM_MS),
-                                targetScale = FAB_ANIM_SCALE,
-                            ),
-                    label = "stamp_fab_visibility",
-                ) {
-                    ExtendedFloatingActionButton(
-                        onClick = { onAction(HomeAction.EnterStampMode) },
-                        icon = { Icon(imageVector = Icons.Filled.EditCalendar, contentDescription = null) },
-                        text = { Text(text = "Stamp") },
-                        modifier = Modifier.testTag("enter_stamp_btn"),
-                    )
-                }
+                StampFloatingActionButton(
+                    uiState = uiState,
+                    onClick = { onAction(HomeAction.EnterStampMode) },
+                )
             },
             bottomBar = {
                 HomeBottomBar(entryMode = uiState.entryMode, uiState = uiState, onAction = onAction)
@@ -188,7 +144,7 @@ fun HomeScreen(
                     onRetry = { onAction(HomeAction.RefreshData) },
                 )
 
-                if (uiState.shiftTypes.isEmpty()) {
+                if (uiState.shiftTypes.isEmpty() && !uiState.isReadOnlyCalendar) {
                     EmptyShiftTypesBanner(onNavigateToShiftTypes = onNavigateToShiftTypes)
                 }
 
@@ -209,6 +165,7 @@ fun HomeScreen(
                             shiftTypesById = uiState.shiftTypesById,
                             overlayEventsByDate = uiState.overlayEventsByDate,
                             entryMode = uiState.entryMode,
+                            isReadOnly = uiState.isReadOnlyCalendar,
                         ),
                     calendarState = calendarState,
                     firstDayOfWeek = firstDayOfWeek,
@@ -240,8 +197,87 @@ fun HomeScreen(
                 allShiftTypes = uiState.shiftTypes,
                 overlayEvents = uiState.overlayEventsByDate[detailDate] ?: persistentListOf(),
                 onAction = onAction,
+                isReadOnly = uiState.isReadOnlyCalendar,
             )
         }
+    }
+}
+
+@Composable
+private fun HomeScreenEffects(
+    calendarState: com.kizitonwose.calendar.compose.CalendarState,
+    snackbarHostState: SnackbarHostState,
+    scrollRequestId: Long,
+    visibleMonth: java.time.YearMonth,
+    snackbar: HomeSnackbar?,
+    onAction: (HomeAction) -> Unit,
+) {
+    val currentOnAction by rememberUpdatedState(onAction)
+
+    LaunchedEffect(scrollRequestId) {
+        if (scrollRequestId > 0L) {
+            calendarState.animateScrollToMonth(visibleMonth)
+        }
+    }
+
+    LaunchedEffect(calendarState) {
+        snapshotFlow {
+            calendarState.isScrollInProgress to
+                (calendarState.layoutInfo.mostVisibleYearMonth() ?: calendarState.firstVisibleMonth.yearMonth)
+        }.filter { (scrolling, _) -> !scrolling }
+            .map { (_, month) -> month }
+            .distinctUntilChanged()
+            .collect { month -> currentOnAction(HomeAction.VisibleMonthChanged(month)) }
+    }
+
+    LaunchedEffect(snackbar?.id) {
+        val currentSnackbar = snackbar ?: return@LaunchedEffect
+        val result =
+            snackbarHostState.showSnackbar(
+                message = currentSnackbar.message,
+                actionLabel = if (currentSnackbar.canUndo) "Undo" else null,
+                duration = SnackbarDuration.Short,
+            )
+        if (result == SnackbarResult.ActionPerformed) {
+            currentOnAction(HomeAction.UndoSnackbar)
+        } else {
+            currentOnAction(HomeAction.DismissSnackbar)
+        }
+    }
+}
+
+@Composable
+private fun StampFloatingActionButton(
+    uiState: HomeUiState,
+    onClick: () -> Unit,
+) {
+    val visible =
+        uiState.entryMode == HomeEntryMode.View &&
+            uiState.shiftTypes.isNotEmpty() &&
+            !uiState.isReadOnlyCalendar &&
+            uiState.snackbar == null
+    AnimatedVisibility(
+        visible = visible,
+        enter =
+            fadeIn(animationSpec = tween(FAB_ENTER_ANIM_MS)) +
+                scaleIn(
+                    animationSpec = tween(FAB_ENTER_ANIM_MS),
+                    initialScale = FAB_ANIM_SCALE,
+                ),
+        exit =
+            fadeOut(animationSpec = tween(FAB_EXIT_ANIM_MS)) +
+                scaleOut(
+                    animationSpec = tween(FAB_EXIT_ANIM_MS),
+                    targetScale = FAB_ANIM_SCALE,
+                ),
+        label = "stamp_fab_visibility",
+    ) {
+        ExtendedFloatingActionButton(
+            onClick = onClick,
+            icon = { Icon(imageVector = Icons.Filled.EditCalendar, contentDescription = null) },
+            text = { Text(text = "Stamp") },
+            modifier = Modifier.testTag("enter_stamp_btn"),
+        )
     }
 }
 
@@ -260,6 +296,7 @@ private fun HomeBottomBar(
             StampModeBar(
                 mode = entryMode,
                 shiftTypes = uiState.shiftTypes,
+                hasShiftOnCursor = uiState.assignments.containsKey(entryMode.cursorDate),
                 onAction = onAction,
             )
         }
@@ -268,6 +305,7 @@ private fun HomeBottomBar(
             MultiSelectBar(
                 mode = entryMode,
                 shiftTypes = uiState.shiftTypes,
+                hasRemovableShifts = entryMode.selectedDates.any { date -> uiState.assignments.containsKey(date) },
                 onAction = onAction,
             )
         }

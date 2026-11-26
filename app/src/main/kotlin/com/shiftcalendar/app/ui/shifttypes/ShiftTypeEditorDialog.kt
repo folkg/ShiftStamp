@@ -9,14 +9,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -39,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shiftcalendar.app.ui.components.CustomColorPickerDialog
 import com.shiftcalendar.app.ui.components.ShiftTimePickerDialog
 import com.shiftcalendar.app.ui.theme.ShiftColorPalette
 import com.shiftcalendar.core.domain.model.ArgbColor
@@ -66,7 +70,7 @@ fun ShiftTypeEditorDialog(
     var selectedColor by remember(existingType) {
         mutableStateOf(existingType?.color ?: ShiftColorPalette.presets.first())
     }
-    var hexInput by remember(existingType) { mutableStateOf(formatHexRgb(selectedColor)) }
+    var showCustomColorPicker by remember { mutableStateOf(false) }
     var isBusy by remember(existingType) { mutableStateOf(existingType?.availability == ShiftAvailability.BUSY) }
     var pickingStart by remember { mutableStateOf(false) }
     var pickingEnd by remember { mutableStateOf(false) }
@@ -112,16 +116,9 @@ fun ShiftTypeEditorDialog(
                 )
                 ColorPickerSection(
                     selectedColor = selectedColor,
-                    hexInput = hexInput,
                     previewCode = trimmedCode.ifEmpty { "DAY" },
-                    onSelectColor = { argb ->
-                        selectedColor = argb
-                        hexInput = formatHexRgb(argb)
-                    },
-                    onChangeHexInput = { input ->
-                        hexInput = input
-                        parseHexColor(input)?.let { parsed -> selectedColor = parsed }
-                    },
+                    onSelectColor = { argb -> selectedColor = argb },
+                    onOpenCustomPicker = { showCustomColorPicker = true },
                 )
                 AvailabilityToggleRow(
                     isBusy = isBusy,
@@ -163,6 +160,18 @@ fun ShiftTypeEditorDialog(
         onDismissStart = { pickingStart = false },
         onDismissEnd = { pickingEnd = false },
     )
+
+    if (showCustomColorPicker) {
+        CustomColorPickerDialog(
+            initialColor = selectedColor,
+            previewCode = trimmedCode.ifEmpty { "DAY" },
+            onConfirm = { picked ->
+                selectedColor = picked
+                showCustomColorPicker = false
+            },
+            onDismiss = { showCustomColorPicker = false },
+        )
+    }
 }
 
 @Composable
@@ -287,10 +296,9 @@ private fun ScheduleEditorSection(
 @Composable
 private fun ColorPickerSection(
     selectedColor: ArgbColor,
-    hexInput: String,
     previewCode: String,
     onSelectColor: (ArgbColor) -> Unit,
-    onChangeHexInput: (String) -> Unit,
+    onOpenCustomPicker: () -> Unit,
 ) {
     val foregroundColor =
         if (ScheduleCalculator.shouldUseLightForeground(selectedColor)) {
@@ -298,6 +306,7 @@ private fun ColorPickerSection(
         } else {
             Color(DARK_PREVIEW_TEXT_ARGB)
         }
+    val isCustomColor = selectedColor !in ShiftColorPalette.presets
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -307,7 +316,7 @@ private fun ColorPickerSection(
                 modifier =
                     Modifier
                         .size(width = 72.dp, height = 40.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(PREVIEW_TILE_CORNER_DP.dp))
                         .background(Color(selectedColor.value)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -318,13 +327,18 @@ private fun ColorPickerSection(
                     fontSize = 13.sp,
                 )
             }
-            OutlinedTextField(
-                value = hexInput,
-                onValueChange = onChangeHexInput,
-                label = { Text(text = "Custom hex") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
+            OutlinedButton(
+                onClick = onOpenCustomPicker,
+                modifier = Modifier.weight(1f).testTag("open_custom_color_btn"),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Palette,
+                    contentDescription = null,
+                    modifier = Modifier.size(PALETTE_ICON_SIZE_DP.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(text = if (isCustomColor) "Custom color" else "Pick custom color")
+            }
         }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -371,20 +385,9 @@ private fun suggestShortCode(name: String): String =
         .uppercase()
         .take(SUGGESTED_CODE_LEN)
 
-private fun formatHexRgb(color: ArgbColor): String = "#%06X".format(color.value and RGB_MASK)
-
-private fun parseHexColor(input: String): ArgbColor? {
-    val clean = input.trim().removePrefix("#")
-    if (clean.length != HEX_RGB_LENGTH) return null
-    val rgb = clean.toIntOrNull(HEX_RADIX) ?: return null
-    return ArgbColor(OPAQUE_ALPHA_MASK or rgb)
-}
-
 private const val DEFAULT_START_MIN = 7 * 60
 private const val DEFAULT_END_MIN = 19 * 60
 private const val SUGGESTED_CODE_LEN = 3
-private const val RGB_MASK = 0xFFFFFF
-private const val HEX_RGB_LENGTH = 6
-private const val HEX_RADIX = 16
-private const val OPAQUE_ALPHA_MASK = 0xFF000000.toInt()
+private const val PREVIEW_TILE_CORNER_DP = 9
+private const val PALETTE_ICON_SIZE_DP = 18
 private const val DARK_PREVIEW_TEXT_ARGB = 0xFF111318

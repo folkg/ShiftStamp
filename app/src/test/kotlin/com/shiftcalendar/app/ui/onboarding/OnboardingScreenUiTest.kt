@@ -3,10 +3,12 @@ package com.shiftcalendar.app.ui.onboarding
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.google.common.truth.Truth.assertThat
 import com.shiftcalendar.app.ui.theme.ShiftCalendarTheme
 import com.shiftcalendar.core.domain.fake.FakeCalendarSource
@@ -93,9 +95,11 @@ class OnboardingScreenUiTest {
         composeRule.onNodeWithTag("onboarding_grant_btn").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
-        // Step 2: Writable calendars only without cluttering list with local-create button; sync tips offers it cleanly
+        // Step 2: Writable + read-only calendars shown; read-only badged "View only" while writable preselected
+        composeRule.onNodeWithTag("target_cal_3").assertIsDisplayed()
+        composeRule.onNodeWithTag("read_only_badge", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("onboarding_calendar_list").performScrollToNode(hasTestTag("target_cal_1"))
         composeRule.onNodeWithTag("target_cal_1").assertIsDisplayed()
-        composeRule.onNodeWithTag("target_cal_3").assertDoesNotExist()
         composeRule.onNodeWithTag("onboarding_create_local_btn").assertDoesNotExist()
         composeRule.onNodeWithTag("onboarding_sync_help_btn").performClick()
         composeRule.onNodeWithTag("calendar_sync_help_dialog").assertIsDisplayed()

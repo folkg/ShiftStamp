@@ -65,6 +65,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shiftcalendar.app.ui.components.CalendarSyncHelpDialog
+import com.shiftcalendar.app.ui.components.ReadOnlyCalendarBadge
 import com.shiftcalendar.app.ui.components.detectInstalledCalendarApps
 import com.shiftcalendar.app.ui.components.groupCalendarsByCategory
 import com.shiftcalendar.app.ui.components.hasWritableLocalCalendar
@@ -274,10 +275,7 @@ private fun TargetCalendarStepContent(
     onSelectCalendar: (CalendarId) -> Unit,
     onContinue: () -> Unit,
 ) {
-    val groupedWritable =
-        remember(uiState.calendars) {
-            groupCalendarsByCategory(uiState.calendars.filter { cal -> cal.isWritable })
-        }
+    val groupedCalendars = remember(uiState.calendars) { groupCalendarsByCategory(uiState.calendars) }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -298,7 +296,7 @@ private fun TargetCalendarStepContent(
             }
         }
         Text(
-            text = "Choose a cloud calendar to sync across devices, or keep shifts local to this phone.",
+            text = "Choose a synced or local calendar to manage shifts, or a shared calendar to view.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -309,14 +307,14 @@ private fun TargetCalendarStepContent(
             Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-        } else if (groupedWritable.isEmpty()) {
+        } else if (groupedCalendars.isEmpty()) {
             Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        text = "No writable calendars found yet.",
+                        text = "No calendars found yet.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -331,10 +329,10 @@ private fun TargetCalendarStepContent(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(1f).testTag("onboarding_calendar_list"),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                groupedWritable.forEach { group ->
+                groupedCalendars.forEach { group ->
                     item(key = "header_${group.category.name}") {
                         Text(
                             text = group.title,
@@ -401,6 +399,10 @@ private fun CalendarRadioRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (!calendar.isWritable) {
+                ReadOnlyCalendarBadge()
+                Spacer(modifier = Modifier.width(6.dp))
             }
             RadioButton(selected = selected, onClick = onSelect)
         }

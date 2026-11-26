@@ -76,12 +76,13 @@ class OnboardingViewModel
                         mutableUiState.update { current ->
                             val preselected =
                                 current.selectedTargetCalendarId?.takeIf { id ->
-                                    writable.any { cal -> cal.id == id }
+                                    all.any { cal -> cal.id == id }
                                 } ?: writable
                                     .firstOrNull { cal ->
                                         cal.displayName.equals(PREFERRED_CALENDAR_NAME, ignoreCase = true)
                                     }?.id
                                     ?: writable.firstOrNull()?.id
+                                    ?: all.firstOrNull()?.id
                             current.copy(
                                 calendars = all.toImmutableList(),
                                 selectedTargetCalendarId = preselected,

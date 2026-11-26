@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,6 +48,7 @@ import kotlinx.collections.immutable.ImmutableList
 fun StampModeBar(
     mode: HomeEntryMode.Stamp,
     shiftTypes: ImmutableList<ShiftType>,
+    hasShiftOnCursor: Boolean,
     onAction: (HomeAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -76,6 +78,11 @@ fun StampModeBar(
                         modifier = Modifier.testTag("stamp_btn_${shiftType.shortCode.value}"),
                     )
                 }
+                RemovePaletteTile(
+                    onClick = { onAction(HomeAction.StampClearAndNext) },
+                    enabled = hasShiftOnCursor,
+                    modifier = Modifier.testTag("stamp_clear_next_btn"),
+                )
             }
         }
     }
@@ -86,55 +93,50 @@ private fun StampControlRow(
     mode: HomeEntryMode.Stamp,
     onAction: (HomeAction) -> Unit,
 ) {
-    Column(
+    Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
+            IconButton(
+                onClick = { onAction(HomeAction.StampBack) },
+                modifier = Modifier.size(COMPACT_ICON_BTN_DP.dp).testTag("stamp_back_btn"),
+            ) {
+                Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
             Text(
                 text = formatDateHeader(mode.cursorDate),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.testTag("stamp_cursor_label"),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).testTag("stamp_cursor_label"),
             )
+            IconButton(
+                onClick = { onAction(HomeAction.StampSkip) },
+                modifier = Modifier.size(COMPACT_ICON_BTN_DP.dp).testTag("stamp_skip_btn"),
+            ) {
+                Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Skip")
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            IconButton(
+                onClick = { onAction(HomeAction.StampUndo) },
+                enabled = mode.canUndo,
+                modifier = Modifier.size(COMPACT_ICON_BTN_DP.dp).testTag("stamp_undo_btn"),
+            ) {
+                Icon(imageVector = Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
+            }
             ModeDoneButton(
                 onClick = { onAction(HomeAction.ExitEntryMode) },
                 modifier = Modifier.testTag("stamp_done_btn"),
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = { onAction(HomeAction.StampBack) },
-                    modifier = Modifier.testTag("stamp_back_btn"),
-                ) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                }
-                IconButton(
-                    onClick = { onAction(HomeAction.StampSkip) },
-                    modifier = Modifier.testTag("stamp_skip_btn"),
-                ) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Skip")
-                }
-                IconButton(
-                    onClick = { onAction(HomeAction.StampUndo) },
-                    enabled = mode.canUndo,
-                    modifier = Modifier.testTag("stamp_undo_btn"),
-                ) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
-                }
-            }
-            RemoveShiftButton(
-                onClick = { onAction(HomeAction.StampClearAndNext) },
-                modifier = Modifier.testTag("stamp_clear_next_btn"),
             )
         }
     }
@@ -161,27 +163,44 @@ internal fun ModeDoneButton(
 }
 
 @Composable
-internal fun RemoveShiftButton(
+internal fun RemovePaletteTile(
     onClick: () -> Unit,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
 ) {
-    val borderAlpha = if (enabled) REMOVE_BORDER_ENABLED_ALPHA else REMOVE_BORDER_DISABLED_ALPHA
+    val borderColor =
+        if (enabled) {
+            MaterialTheme.colorScheme.error.copy(alpha = REMOVE_BORDER_ENABLED_ALPHA)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        }
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = borderAlpha)),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-        modifier = modifier,
+        shape = RoundedCornerShape(PALETTE_TILE_CORNER_DP.dp),
+        colors =
+            ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.error,
+                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA),
+            ),
+        border = BorderStroke(1.dp, borderColor),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        modifier = modifier.heightIn(min = PALETTE_TILE_MIN_HEIGHT_DP.dp),
     ) {
-        Icon(
-            imageVector = Icons.Outlined.Delete,
-            contentDescription = null,
-            modifier = Modifier.size(ACTION_ICON_SIZE_DP.dp),
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(text = "Remove")
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                imageVector = Icons.Outlined.Delete,
+                contentDescription = null,
+                modifier = Modifier.size(ACTION_ICON_SIZE_DP.dp),
+            )
+            Text(
+                text = "Remove",
+                fontSize = REMOVE_LABEL_SP.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
 
@@ -190,6 +209,7 @@ fun ShiftPaletteButton(
     shiftType: ShiftType,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val bgColor = Color(shiftType.color.value)
     val contentColor =
@@ -200,8 +220,9 @@ fun ShiftPaletteButton(
         }
     Button(
         onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
+        enabled = enabled,
+        modifier = modifier.heightIn(min = PALETTE_TILE_MIN_HEIGHT_DP.dp),
+        shape = RoundedCornerShape(PALETTE_TILE_CORNER_DP.dp),
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = bgColor,
@@ -213,13 +234,13 @@ fun ShiftPaletteButton(
             Text(
                 text = shiftType.shortCode.value,
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
+                fontSize = SHIFT_CODE_SP.sp,
                 maxLines = 1,
                 softWrap = false,
             )
             Text(
                 text = formatCompactSchedule(shiftType.defaultSchedule),
-                fontSize = 10.sp,
+                fontSize = SHIFT_TIME_SP.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -229,5 +250,11 @@ fun ShiftPaletteButton(
 
 private const val PALETTE_DARK_TEXT_ARGB = 0xFF111318
 private const val ACTION_ICON_SIZE_DP = 18
+private const val COMPACT_ICON_BTN_DP = 40
+private const val PALETTE_TILE_MIN_HEIGHT_DP = 48
+private const val PALETTE_TILE_CORNER_DP = 10
+private const val REMOVE_LABEL_SP = 10
+private const val SHIFT_CODE_SP = 14
+private const val SHIFT_TIME_SP = 10
+private const val DISABLED_CONTENT_ALPHA = 0.38f
 private const val REMOVE_BORDER_ENABLED_ALPHA = 0.5f
-private const val REMOVE_BORDER_DISABLED_ALPHA = 0.2f

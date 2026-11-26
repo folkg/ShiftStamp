@@ -55,6 +55,11 @@ class SettingsViewModel
                                     settings.targetCalendarId,
                                     current.availableCalendars,
                                 ),
+                            isTargetCalendarReadOnly =
+                                isTargetReadOnly(
+                                    settings.targetCalendarId,
+                                    current.availableCalendars,
+                                ),
                             overlaySummary =
                                 formatOverlaySummary(
                                     settings.overlayCalendarIds,
@@ -77,6 +82,7 @@ class SettingsViewModel
                                 availableCalendars = list,
                                 isLoadingCalendars = false,
                                 targetCalendarSummary = formatTargetSummary(current.targetCalendarId, list),
+                                isTargetCalendarReadOnly = isTargetReadOnly(current.targetCalendarId, list),
                                 overlaySummary = formatOverlaySummary(current.overlayCalendarIds, list),
                             )
                         }
@@ -214,6 +220,11 @@ class SettingsViewModel
             val match = calendars.firstOrNull { cal -> cal.id == targetId }
             return if (match != null) "${match.displayName} (${match.accountLabel})" else "Calendar #${targetId.value}"
         }
+
+        private fun isTargetReadOnly(
+            targetId: CalendarId?,
+            calendars: List<CalendarDescriptor>,
+        ): Boolean = targetId != null && calendars.firstOrNull { cal -> cal.id == targetId }?.isWritable == false
 
         private fun formatOverlaySummary(
             overlayIds: Set<CalendarId>,

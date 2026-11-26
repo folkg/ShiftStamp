@@ -32,6 +32,7 @@ internal class HomeStampSession(
 
     fun handle(action: StampAction) {
         val state = mutableUiState.value
+        if (state.isReadOnlyCalendar) return
         when (action) {
             HomeAction.EnterStampMode -> {
                 val cursor =
@@ -91,14 +92,12 @@ internal class HomeStampSession(
         val mode = state.entryMode as? HomeEntryMode.Stamp ?: return
         val calendarId = state.targetCalendarId ?: return
         val date = mode.cursorDate
-        val previous = state.assignments[date]
+        val previous = state.assignments[date] ?: return
         undoStack.add(StampUndoEntry(date = date, previous = previous, appliedAssignment = null))
         moveCursorTo(date.plusDays(1))
-        if (previous != null) {
-            runMutation(mapOf(date to null)) {
-                val result = assignShiftsUseCase.clearIds(calendarId, listOf(previous.id))
-                result to mapOf(date to null)
-            }
+        runMutation(mapOf(date to null)) {
+            val result = assignShiftsUseCase.clearIds(calendarId, listOf(previous.id))
+            result to mapOf(date to null)
         }
     }
 

@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.shiftcalendar.app.ui.components.ReadOnlyCalendarBadge
 import com.shiftcalendar.app.ui.components.groupCalendarsByCategory
 import com.shiftcalendar.core.domain.model.CalendarDescriptor
 import com.shiftcalendar.core.domain.model.CalendarId
@@ -54,10 +55,7 @@ fun TargetCalendarPickerDialog(
     onCreateLocalCalendar: () -> Unit = {},
     onOpenSyncHelp: () -> Unit = {},
 ) {
-    val grouped =
-        remember(calendars) {
-            groupCalendarsByCategory(calendars.filter { cal -> cal.isWritable })
-        }
+    val grouped = remember(calendars) { groupCalendarsByCategory(calendars) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -77,13 +75,13 @@ fun TargetCalendarPickerDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Pick a synced account calendar or a local-only calendar on this phone.",
+                    text = "Pick a synced or local calendar to edit shifts, or a shared calendar to view.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (grouped.isEmpty()) {
                     Text(
-                        text = "No writable calendars found yet.",
+                        text = "No calendars found yet.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     OutlinedButton(
@@ -97,7 +95,12 @@ fun TargetCalendarPickerDialog(
                     }
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = DIALOG_LIST_MAX_DP.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false)
+                                .heightIn(max = DIALOG_LIST_MAX_DP.dp)
+                                .testTag("settings_target_calendar_list"),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         grouped.forEach { group ->
@@ -136,6 +139,10 @@ fun TargetCalendarPickerDialog(
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
+                                    }
+                                    if (!cal.isWritable) {
+                                        ReadOnlyCalendarBadge()
+                                        Spacer(modifier = Modifier.width(6.dp))
                                     }
                                     RadioButton(selected = cal.id == selectedId, onClick = null)
                                 }

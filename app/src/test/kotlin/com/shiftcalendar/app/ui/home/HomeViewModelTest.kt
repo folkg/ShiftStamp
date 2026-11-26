@@ -1,11 +1,13 @@
 package com.shiftcalendar.app.ui.home
 
 import com.google.common.truth.Truth.assertThat
+import com.shiftcalendar.core.domain.fake.FakeCalendarSource
 import com.shiftcalendar.core.domain.fake.FakeExternalEventSource
 import com.shiftcalendar.core.domain.fake.FakeSettingsRepository
 import com.shiftcalendar.core.domain.fake.FakeShiftStore
 import com.shiftcalendar.core.domain.fake.FakeShiftTypeRepository
 import com.shiftcalendar.core.domain.model.ArgbColor
+import com.shiftcalendar.core.domain.model.CalendarDescriptor
 import com.shiftcalendar.core.domain.model.CalendarId
 import com.shiftcalendar.core.domain.model.MinutesOfDay
 import com.shiftcalendar.core.domain.model.ShiftAssignment
@@ -51,6 +53,17 @@ class HomeViewModelTest {
     private val fixedInstant = Instant.parse("2026-11-30T12:00:00Z")
     private val clock = Clock.fixed(fixedInstant, zoneId)
     private val calendarId = CalendarId("cal-shifts")
+    private val readOnlyCalendarId = CalendarId("cal-readonly")
+    private val writableDescriptor =
+        CalendarDescriptor(calendarId, "Shifts", "user@gmail.com", ArgbColor(0xFF1E88E5.toInt()), isWritable = true)
+    private val readOnlyDescriptor =
+        CalendarDescriptor(
+            readOnlyCalendarId,
+            "Shared Rota",
+            "rota@company.com",
+            ArgbColor(0xFF8E24AA.toInt()),
+            isWritable = false,
+        )
     private var seq = 1
     private val idGen = IdGenerator { "id-${seq++}" }
     private val starterTypes = StarterShiftTypes.createDefaults(IdGenerator { "type-${seq++}" })
@@ -59,6 +72,7 @@ class HomeViewModelTest {
     private lateinit var externalEventSource: FakeExternalEventSource
     private lateinit var shiftTypeRepo: FakeShiftTypeRepository
     private lateinit var settingsRepo: FakeSettingsRepository
+    private lateinit var calendarSource: FakeCalendarSource
     private lateinit var viewModel: HomeViewModel
 
     @Before
@@ -67,6 +81,7 @@ class HomeViewModelTest {
         shiftStore = FakeShiftStore()
         externalEventSource = FakeExternalEventSource()
         shiftTypeRepo = FakeShiftTypeRepository(starterTypes)
+        calendarSource = FakeCalendarSource(listOf(writableDescriptor, readOnlyDescriptor))
         settingsRepo =
             FakeSettingsRepository(
                 UserSettings(targetCalendarId = calendarId, onboardingCompleted = true),
@@ -82,6 +97,7 @@ class HomeViewModelTest {
                         assignShifts = AssignShiftsUseCase(shiftStore, idGen),
                         copyPreviousMonth = CopyPreviousMonthUseCase(shiftStore, idGen),
                         reconcileShiftTypes = ReconcileShiftTypesUseCase(shiftTypeRepo),
+                        calendarSource = calendarSource,
                     ),
                 clock = clock,
                 zoneId = zoneId,
@@ -226,6 +242,7 @@ class HomeViewModelTest {
                             assignShifts = AssignShiftsUseCase(recoveringStore, idGen),
                             copyPreviousMonth = CopyPreviousMonthUseCase(recoveringStore, idGen),
                             reconcileShiftTypes = ReconcileShiftTypesUseCase(shiftTypeRepo),
+                            calendarSource = calendarSource,
                         ),
                     clock = clock,
                     zoneId = zoneId,
@@ -266,6 +283,7 @@ class HomeViewModelTest {
                             assignShifts = AssignShiftsUseCase(gatedStore, idGen),
                             copyPreviousMonth = CopyPreviousMonthUseCase(gatedStore, idGen),
                             reconcileShiftTypes = ReconcileShiftTypesUseCase(shiftTypeRepo),
+                            calendarSource = calendarSource,
                         ),
                     clock = clock,
                     zoneId = zoneId,
@@ -305,5 +323,27 @@ class HomeViewModelTest {
             advanceUntilIdle()
             assertThat(viewModel.uiState.value.visibleMonth).isEqualTo(YearMonth.of(2026, 11))
             assertThat(viewModel.uiState.value.scrollRequestId).isEqualTo(1L)
+        }
+
+    @Test
+    fun `read-only shift calendar sets isReadOnlyCalendar and blocks write actions`() =
+        runTest {
+            advanceUntilIdle()
+            assertThat(viewModel.uiState.value.isReadOnlyCalendar).isFalse()
+
+            settingsRepo.setTargetCalendarId(readOnlyCalendarId)
+            advanceUntilIdle()
+
+            assertThat(viewModel.uiState.value.isReadOnlyCalendar).isTrue()
+
+            val targetDate = LocalDate.of(2026, 11, 20)
+            viewModel.onAction(HomeAction.EnterStampMode)
+            viewModel.onAction(HomeAction.DayLongPressed(targetDate))
+            viewModel.onAction(HomeAction.AssignDayFromDetail(targetDate, starterTypes[0]))
+            viewModel.onAction(HomeAction.OpenCopyPreviousMonth)
+            advanceUntilIdle()
+
+            assertThat(viewModel.uiState.value.entryMode).isEqualTo(HomeEntryMode.View)
+            assertThat(shiftStore.snapshot(readOnlyCalendarId)).isEmpty()
         }
 }

@@ -1,10 +1,14 @@
 package com.shiftcalendar.app.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -47,38 +51,64 @@ fun MonthGrid(
                 .orEmpty()
         }
 
+    val lastDayOfWeek = daysOfWeekList.last()
+
     Column(modifier = modifier) {
         WeekdayHeaderRow(daysOfWeek = daysOfWeekList)
-        HorizontalCalendar(
-            state = calendarState,
+        Surface(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .weight(1f),
-            contentHeightMode = ContentHeightMode.Fill,
-            dayContent = { day ->
-                val assignment = data.assignments[day.date]
-                val shiftType = assignment?.let { item -> data.shiftTypesById[item.typeId] }
-                val events = data.overlayEventsByDate[day.date] ?: persistentListOf()
-                val modeState =
-                    resolveCellModeState(
-                        date = day.date,
-                        entryMode = data.entryMode,
-                        copyEntry = copyEntriesByDate[day.date],
-                        shiftTypesById = data.shiftTypesById,
+                    .weight(1f)
+                    .padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
+            shape = RoundedCornerShape(GRID_CARD_CORNER_DP.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border =
+                BorderStroke(
+                    width = GRID_CARD_BORDER_WIDTH_DP.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = GRID_CARD_BORDER_ALPHA),
+                ),
+        ) {
+            HorizontalCalendar(
+                state = calendarState,
+                modifier = Modifier.fillMaxSize(),
+                contentHeightMode = ContentHeightMode.Fill,
+                dayContent = { day ->
+                    val assignment = data.assignments[day.date]
+                    val shiftType = assignment?.let { item -> data.shiftTypesById[item.typeId] }
+                    val events = data.overlayEventsByDate[day.date] ?: persistentListOf()
+                    val isWeekend =
+                        day.date.dayOfWeek == DayOfWeek.SATURDAY || day.date.dayOfWeek == DayOfWeek.SUNDAY
+                    val isEndOfWeek = day.date.dayOfWeek == lastDayOfWeek
+                    val modeState =
+                        resolveCellModeState(
+                            date = day.date,
+                            entryMode = data.entryMode,
+                            copyEntry = copyEntriesByDate[day.date],
+                            shiftTypesById = data.shiftTypesById,
+                        )
+                    DayCell(
+                        day = day,
+                        isToday = day.date == data.today,
+                        isWeekend = isWeekend,
+                        isEndOfWeek = isEndOfWeek,
+                        assignment = assignment,
+                        shiftType = shiftType,
+                        overlayEvents = events,
+                        cellModeState = modeState,
+                        onTap = { date -> onAction(HomeAction.DayTapped(date)) },
+                        onLongPress =
+                            if (data.isReadOnly) {
+                                null
+                            } else {
+                                { date ->
+                                    onAction(HomeAction.DayLongPressed(date))
+                                }
+                            },
                     )
-                DayCell(
-                    day = day,
-                    isToday = day.date == data.today,
-                    assignment = assignment,
-                    shiftType = shiftType,
-                    overlayEvents = events,
-                    cellModeState = modeState,
-                    onTap = { date -> onAction(HomeAction.DayTapped(date)) },
-                    onLongPress = { date -> onAction(HomeAction.DayLongPressed(date)) },
-                )
-            },
-        )
+                },
+            )
+        }
     }
 }
 
@@ -103,7 +133,7 @@ private fun WeekdayHeaderRow(daysOfWeek: ImmutableList<DayOfWeek>) {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
+                .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         daysOfWeek.forEach { dayOfWeek ->
             Text(
@@ -150,3 +180,7 @@ private fun resolveCellModeState(
             }
         }
     }
+
+private const val GRID_CARD_CORNER_DP = 16
+private const val GRID_CARD_BORDER_WIDTH_DP = 0.5f
+private const val GRID_CARD_BORDER_ALPHA = 0.8f

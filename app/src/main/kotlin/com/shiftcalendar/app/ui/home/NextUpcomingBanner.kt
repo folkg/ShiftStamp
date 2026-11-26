@@ -1,5 +1,6 @@
 package com.shiftcalendar.app.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,19 +32,25 @@ fun NextUpcomingBanner(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val pillShape = RoundedCornerShape(BANNER_PILL_PERCENT)
     Surface(
         modifier =
             modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 4.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(pillShape)
                 .clickable(onClick = onClick)
                 .testTag("upcoming_shift_banner"),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 1.dp,
+        shape = pillShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border =
+            BorderStroke(
+                width = BANNER_BORDER_WIDTH_DP.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = BANNER_BORDER_ALPHA),
+            ),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -77,3 +84,7 @@ fun NextUpcomingBanner(
         }
     }
 }
+
+private const val BANNER_PILL_PERCENT = 50
+private const val BANNER_BORDER_WIDTH_DP = 0.5f
+private const val BANNER_BORDER_ALPHA = 0.6f

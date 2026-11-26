@@ -1,11 +1,13 @@
 package com.shiftcalendar.app.ui.settings
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import com.google.common.truth.Truth.assertThat
 import com.shiftcalendar.app.ui.theme.ShiftCalendarTheme
 import com.shiftcalendar.core.domain.model.ArgbColor
@@ -29,6 +31,8 @@ class SettingsScreenUiTest {
         val cal1 = CalendarDescriptor(CalendarId("1"), "Shifts", "user@gmail.com", ArgbColor(0xFF1E88E5.toInt()), true)
         val cal2 =
             CalendarDescriptor(CalendarId("2"), "Personal", "user@gmail.com", ArgbColor(0xFF00897B.toInt()), true)
+        val cal3 =
+            CalendarDescriptor(CalendarId("3"), "Team Rota", "team@company.com", ArgbColor(0xFF8E24AA.toInt()), false)
 
         var selectedTarget: CalendarId? = null
         var toggledOverlay: CalendarId? = null
@@ -44,7 +48,7 @@ class SettingsScreenUiTest {
                             overlayCalendarIds = persistentSetOf(),
                             overlaySummary = "None",
                             weekStart = WeekStartPreference.SYSTEM,
-                            availableCalendars = persistentListOf(cal1, cal2),
+                            availableCalendars = persistentListOf(cal1, cal2, cal3),
                         ),
                     onBack = {},
                     onSelectTargetCalendar = { id -> selectedTarget = id },
@@ -65,8 +69,14 @@ class SettingsScreenUiTest {
         // Open Shift Calendar picker, open Sync Tips stacked over it, dismiss tips -> picker stays open
         composeRule.onNodeWithTag("settings_shift_calendar_row").performScrollTo().performClick()
         composeRule.onNodeWithTag("target_calendar_picker_dialog").assertIsDisplayed()
+        composeRule
+            .onNodeWithTag(
+                "settings_target_calendar_list",
+            ).performScrollToNode(hasTestTag("settings_target_option_3"))
+        composeRule.onNodeWithTag("settings_target_option_3").assertIsDisplayed()
+        composeRule.onNodeWithTag("read_only_badge", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("settings_create_local_btn").assertDoesNotExist()
-        composeRule.onNodeWithTag("picker_sync_help_btn").performClick()
+        composeRule.onNodeWithTag("picker_sync_help_btn").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("calendar_sync_help_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("sync_help_create_local_btn").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("sync_help_device_sync_btn").performScrollTo().assertIsDisplayed()
@@ -74,6 +84,10 @@ class SettingsScreenUiTest {
         composeRule.onNodeWithTag("calendar_sync_help_dialog").assertDoesNotExist()
         composeRule.onNodeWithTag("target_calendar_picker_dialog").assertIsDisplayed()
 
+        composeRule
+            .onNodeWithTag(
+                "settings_target_calendar_list",
+            ).performScrollToNode(hasTestTag("settings_target_option_2"))
         composeRule.onNodeWithTag("settings_target_option_2").performClick()
         assertThat(selectedTarget).isEqualTo(cal2.id)
 
@@ -87,5 +101,33 @@ class SettingsScreenUiTest {
         composeRule.onNodeWithTag("settings_week_start_row").performClick()
         composeRule.onNodeWithTag("week_start_option_MONDAY").performClick()
         assertThat(selectedWeekStart).isEqualTo(WeekStartPreference.MONDAY)
+    }
+
+    @Test
+    fun `displays View only badge on Shift Calendar row when target calendar is read-only`() {
+        val calRo =
+            CalendarDescriptor(CalendarId("3"), "Team Rota", "team@company.com", ArgbColor(0xFF8E24AA.toInt()), false)
+        composeRule.setContent {
+            ShiftCalendarTheme {
+                SettingsScreen(
+                    uiState =
+                        SettingsUiState(
+                            targetCalendarId = calRo.id,
+                            targetCalendarSummary = "Team Rota (team@company.com)",
+                            isTargetCalendarReadOnly = true,
+                            availableCalendars = persistentListOf(calRo),
+                        ),
+                    onBack = {},
+                    onSelectTargetCalendar = {},
+                    onToggleOverlayCalendar = {},
+                    onRefreshCalendars = {},
+                    onSelectWeekStart = {},
+                    onTriggerExport = {},
+                    onTriggerImport = {},
+                    onDismissStatus = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag("read_only_badge", useUnmergedTree = true).assertIsDisplayed()
     }
 }

@@ -91,4 +91,67 @@ class RestoreCalendarSelectionUseCaseTest {
             val updated = settingsRepo.observeSettings().first()
             assertThat(updated.targetCalendarId).isEqualTo(CalendarId("1"))
         }
+
+    @Test
+    fun `rebinds read-only target calendar across ID changes and prefers writable when both match`() =
+        runTest {
+            val sharedIdentity = CalendarIdentity("Ward Rota", "nhs@hospital.org", CalendarAccountCategory.OTHER)
+            val roOnlyRepo =
+                FakeSettingsRepository(
+                    UserSettings(
+                        targetCalendarId = CalendarId("2"),
+                        onboardingCompleted = true,
+                        targetCalendarIdentity = sharedIdentity,
+                    ),
+                )
+            val roSource =
+                FakeCalendarSource(
+                    listOf(
+                        CalendarDescriptor(
+                            id = CalendarId("9"),
+                            displayName = "Ward Rota",
+                            accountLabel = "nhs@hospital.org",
+                            color = ArgbColor(0xFF8E24AA.toInt()),
+                            isWritable = false,
+                            category = CalendarAccountCategory.OTHER,
+                        ),
+                    ),
+                )
+
+            RestoreCalendarSelectionUseCase(roSource, roOnlyRepo).invoke()
+            assertThat(roOnlyRepo.observeSettings().first().targetCalendarId).isEqualTo(CalendarId("9"))
+
+            val dualRepo =
+                FakeSettingsRepository(
+                    UserSettings(
+                        targetCalendarId = CalendarId("2"),
+                        onboardingCompleted = true,
+                        targetCalendarIdentity = sharedIdentity,
+                    ),
+                )
+            val dualSource =
+                FakeCalendarSource(
+                    listOf(
+                        CalendarDescriptor(
+                            id = CalendarId("9"),
+                            displayName = "Ward Rota",
+                            accountLabel = "nhs@hospital.org",
+                            color = ArgbColor(0xFF8E24AA.toInt()),
+                            isWritable = false,
+                            category = CalendarAccountCategory.OTHER,
+                        ),
+                        CalendarDescriptor(
+                            id = CalendarId("10"),
+                            displayName = "Ward Rota",
+                            accountLabel = "nhs@hospital.org",
+                            color = ArgbColor(0xFF1E88E5.toInt()),
+                            isWritable = true,
+                            category = CalendarAccountCategory.OTHER,
+                        ),
+                    ),
+                )
+
+            RestoreCalendarSelectionUseCase(dualSource, dualRepo).invoke()
+            assertThat(dualRepo.observeSettings().first().targetCalendarId).isEqualTo(CalendarId("10"))
+        }
 }

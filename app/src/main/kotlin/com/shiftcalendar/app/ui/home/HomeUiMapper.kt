@@ -1,6 +1,8 @@
 package com.shiftcalendar.app.ui.home
 
 import com.shiftcalendar.core.domain.model.ArgbColor
+import com.shiftcalendar.core.domain.model.CalendarDescriptor
+import com.shiftcalendar.core.domain.model.CalendarId
 import com.shiftcalendar.core.domain.model.ExternalCalendarEvent
 import com.shiftcalendar.core.domain.model.ShiftAssignment
 import com.shiftcalendar.core.domain.model.ShiftType
@@ -99,4 +101,13 @@ internal object HomeUiMapper {
             .entries
             .associate { entry -> entry.key to entry.value.toImmutableList() }
             .toImmutableMap()
+
+    fun isCalendarReadOnly(
+        targetId: CalendarId?,
+        result: StoreResult<List<CalendarDescriptor>>,
+    ): Boolean =
+        (result as? StoreResult.Success)
+            ?.value
+            ?.firstOrNull { cal -> cal.id == targetId }
+            ?.isWritable == false
 }

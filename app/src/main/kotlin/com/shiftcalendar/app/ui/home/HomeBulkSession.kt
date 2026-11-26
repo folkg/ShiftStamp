@@ -44,6 +44,7 @@ internal class HomeBulkSession(
 
     fun handleMultiSelect(action: MultiSelectAction) {
         val state = mutableUiState.value
+        if (state.isReadOnlyCalendar) return
         val mode = state.entryMode as? HomeEntryMode.MultiSelect ?: return
         when (action) {
             HomeAction.ClearMultiSelection -> {
@@ -91,6 +92,7 @@ internal class HomeBulkSession(
 
     fun handleCopy(action: CopyAction) {
         val state = mutableUiState.value
+        if (state.isReadOnlyCalendar) return
         when (action) {
             HomeAction.OpenCopyPreviousMonth -> openCopyPreview(state)
             HomeAction.ApplyCopyPreviousMonth -> applyCopyPreview(state)
@@ -99,6 +101,7 @@ internal class HomeBulkSession(
 
     fun undoLastBulk() {
         val state = mutableUiState.value
+        if (state.isReadOnlyCalendar) return
         val calendarId = state.targetCalendarId ?: return
         val undoEntry = lastBulkUndo ?: return
         lastBulkUndo = null

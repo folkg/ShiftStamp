@@ -4,14 +4,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shiftcalendar.core.domain.model.ShiftType
 import kotlinx.collections.immutable.ImmutableList
@@ -30,6 +34,7 @@ import kotlinx.collections.immutable.ImmutableList
 fun MultiSelectBar(
     mode: HomeEntryMode.MultiSelect,
     shiftTypes: ImmutableList<ShiftType>,
+    hasRemovableShifts: Boolean,
     onAction: (HomeAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -74,34 +79,33 @@ fun MultiSelectBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        text = "${mode.selectedDates.size} selected",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.testTag("multi_select_count"),
+                    InputChip(
+                        selected = mode.selectedDates.isNotEmpty(),
+                        onClick = { onAction(HomeAction.ClearMultiSelection) },
+                        enabled = mode.selectedDates.isNotEmpty(),
+                        label = {
+                            Text(
+                                text = "${mode.selectedDates.size} selected",
+                                modifier = Modifier.testTag("multi_select_count"),
+                            )
+                        },
+                        trailingIcon =
+                            if (mode.selectedDates.isNotEmpty()) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = "Clear selection",
+                                        modifier = Modifier.size(InputChipDefaults.IconSize),
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                        modifier = Modifier.testTag("multi_select_clear_btn"),
                     )
                     ModeDoneButton(
                         onClick = { onAction(HomeAction.ExitEntryMode) },
                         modifier = Modifier.testTag("multi_select_done_btn"),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    TextButton(
-                        onClick = { onAction(HomeAction.ClearMultiSelection) },
-                        enabled = mode.selectedDates.isNotEmpty(),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier.testTag("multi_select_clear_btn"),
-                    ) {
-                        Text(text = "Clear selection")
-                    }
-                    RemoveShiftButton(
-                        onClick = { onAction(HomeAction.ClearSelectedShifts) },
-                        enabled = mode.selectedDates.isNotEmpty(),
-                        modifier = Modifier.testTag("batch_clear_btn"),
                     )
                 }
                 FlowRow(
@@ -114,8 +118,14 @@ fun MultiSelectBar(
                             shiftType = shiftType,
                             onClick = { onAction(HomeAction.BatchApplyShift(shiftType)) },
                             modifier = Modifier.testTag("batch_btn_${shiftType.shortCode.value}"),
+                            enabled = mode.selectedDates.isNotEmpty(),
                         )
                     }
+                    RemovePaletteTile(
+                        onClick = { onAction(HomeAction.ClearSelectedShifts) },
+                        enabled = hasRemovableShifts,
+                        modifier = Modifier.testTag("batch_clear_btn"),
+                    )
                 }
             }
         }

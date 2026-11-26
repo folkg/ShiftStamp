@@ -35,16 +35,11 @@ public class RestoreCalendarSelectionUseCase(
     ) {
         val savedIdentity = settings.targetCalendarIdentity ?: return
         val currentMatch = calendars.firstOrNull { cal -> cal.id == settings.targetCalendarId }
-        val isStillValid =
-            currentMatch != null &&
-                currentMatch.isWritable &&
-                identityMatches(currentMatch.identity, savedIdentity)
+        val isStillValid = currentMatch != null && identityMatches(currentMatch.identity, savedIdentity)
         if (isStillValid) return
 
-        val rebound =
-            calendars.firstOrNull { cal ->
-                cal.isWritable && identityMatches(cal.identity, savedIdentity)
-            } ?: return
+        val matches = calendars.filter { cal -> identityMatches(cal.identity, savedIdentity) }
+        val rebound = matches.firstOrNull { cal -> cal.isWritable } ?: matches.firstOrNull() ?: return
         if (rebound.id != settings.targetCalendarId) {
             settingsRepository.setTargetCalendarId(rebound.id)
         }

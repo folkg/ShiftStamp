@@ -8,6 +8,7 @@ import com.shiftcalendar.core.domain.model.ShiftType
 import com.shiftcalendar.core.domain.model.ShiftTypeId
 import com.shiftcalendar.core.domain.model.StoreResult
 import com.shiftcalendar.core.domain.model.UserSettings
+import com.shiftcalendar.core.domain.port.CalendarSource
 import com.shiftcalendar.core.domain.port.ExternalEventSource
 import com.shiftcalendar.core.domain.port.SettingsRepository
 import com.shiftcalendar.core.domain.port.ShiftStore
@@ -45,6 +46,7 @@ class HomeUseCases
         val assignShifts: AssignShiftsUseCase,
         val copyPreviousMonth: CopyPreviousMonthUseCase,
         val reconcileShiftTypes: ReconcileShiftTypesUseCase,
+        val calendarSource: CalendarSource,
     )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -158,13 +160,12 @@ class HomeViewModel
             val windowFlow =
                 combine(settingsFlow, visibleMonthFlow, refreshTrigger) { settings, month, refreshSeq ->
                     PipelineWindowKey(
-                        settings = settings,
-                        from = month.minusMonths(MONTH_BUFFER).atDay(1),
-                        to = month.plusMonths(MONTH_BUFFER).atEndOfMonth(),
-                        refreshSeq = refreshSeq,
+                        settings,
+                        month.minusMonths(MONTH_BUFFER).atDay(1),
+                        month.plusMonths(MONTH_BUFFER).atEndOfMonth(),
+                        refreshSeq,
                     )
                 }.distinctUntilChanged()
-
             val assignmentsFlow =
                 windowFlow
                     .flatMapLatest { key ->
@@ -179,15 +180,27 @@ class HomeViewModel
                     }
             val eventsFlow =
                 windowFlow.flatMapLatest { key ->
-                    if (key.settings.overlayCalendarIds.isEmpty()) {
-                        flowOf(StoreResult.Success(emptyMap()))
+                    val ids = key.settings.overlayCalendarIds
+                    if (ids.isEmpty()) {
+                        flowOf(
+                            StoreResult.Success(emptyMap()),
+                        )
                     } else {
-                        externalEventSource.observeEvents(key.settings.overlayCalendarIds, key.from, key.to)
+                        externalEventSource.observeEvents(ids, key.from, key.to)
                     }
                 }
-
             var lastSignature: UpcomingSignature? = null
-
+            combine(settingsFlow, refreshTrigger) { settings, refreshSeq -> settings.targetCalendarId to refreshSeq }
+                .distinctUntilChanged()
+                .onEach { (targetId, _) ->
+                    val ro = HomeUiMapper.isCalendarReadOnly(targetId, useCases.calendarSource.listCalendars())
+                    mutableUiState.update { current ->
+                        current.copy(
+                            isReadOnlyCalendar = ro,
+                            entryMode = if (ro) HomeEntryMode.View else current.entryMode,
+                        )
+                    }
+                }.launchIn(viewModelScope)
             combine(
                 settingsFlow,
                 shiftTypeRepository.observeTypes(),
@@ -339,7 +352,8 @@ class HomeViewModel
         }
 
         private fun enterMultiSelect(initialDate: LocalDate) {
-            if (mutableUiState.value.entryMode !is HomeEntryMode.View) return
+            val state = mutableUiState.value
+            if (state.entryMode !is HomeEntryMode.View || state.isReadOnlyCalendar) return
             mutableUiState.update { current ->
                 current.copy(
                     selectedDayDetailDate = null,
@@ -354,6 +368,7 @@ class HomeViewModel
                 return
             }
             val state = mutableUiState.value
+            if (state.isReadOnlyCalendar) return
             val calendarId = state.targetCalendarId ?: return
             when (action) {
                 is HomeAction.AssignDayFromDetail -> {

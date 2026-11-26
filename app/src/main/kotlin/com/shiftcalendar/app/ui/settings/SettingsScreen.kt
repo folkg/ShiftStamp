@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shiftcalendar.app.ui.components.CalendarSyncHelpDialog
+import com.shiftcalendar.app.ui.components.ReadOnlyCalendarBadge
 import com.shiftcalendar.app.ui.components.detectInstalledCalendarApps
 import com.shiftcalendar.app.ui.components.hasWritableLocalCalendar
 import com.shiftcalendar.core.domain.model.CalendarAccountCategory
@@ -139,6 +140,12 @@ fun SettingsScreen(
                 ListItem(
                     headlineContent = { Text(text = "Shift Calendar") },
                     supportingContent = { Text(text = uiState.targetCalendarSummary) },
+                    trailingContent =
+                        if (uiState.isTargetCalendarReadOnly) {
+                            { ReadOnlyCalendarBadge() }
+                        } else {
+                            null
+                        },
                     modifier =
                         Modifier
                             .fillMaxWidth()
