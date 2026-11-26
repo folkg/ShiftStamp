@@ -18,6 +18,7 @@ internal data class FakeCalendarRow(
     val color: Int,
     val accessLevel: Int,
     val deleted: Int = 0,
+    val syncEvents: Int = 1,
 ) {
     fun toColumnMap(): Map<String, Any?> =
         mapOf(
@@ -27,6 +28,7 @@ internal data class FakeCalendarRow(
             CalendarContract.Calendars.ACCOUNT_TYPE to accountType,
             CalendarContract.Calendars.CALENDAR_COLOR to color,
             CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL to accessLevel,
+            CalendarContract.Calendars.SYNC_EVENTS to syncEvents,
         )
 }
 
@@ -68,6 +70,7 @@ internal data class FakeEventRow(
             CalendarContract.Instances.END to dtEnd,
             CalendarContract.Instances.ALL_DAY to allDay,
             CalendarContract.Instances.DISPLAY_COLOR to displayColor,
+            CalendarContract.Instances.CALENDAR_COLOR to displayColor,
         )
 }
 

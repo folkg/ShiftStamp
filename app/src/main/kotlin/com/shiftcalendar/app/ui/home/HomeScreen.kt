@@ -148,6 +148,17 @@ fun HomeScreen(
                     EmptyShiftTypesBanner(onNavigateToShiftTypes = onNavigateToShiftTypes)
                 }
 
+                val monthlyCounts =
+                    remember(displayedMonth, uiState.assignments, uiState.shiftTypes, uiState.shiftTypesById) {
+                        computeMonthlyShiftCounts(
+                            month = displayedMonth,
+                            assignments = uiState.assignments,
+                            shiftTypes = uiState.shiftTypes,
+                            shiftTypesById = uiState.shiftTypesById,
+                        )
+                    }
+                MonthlyShiftSummaryStrip(counts = monthlyCounts)
+
                 uiState.upcomingShift?.let { upcoming ->
                     NextUpcomingBanner(
                         upcoming = upcoming,

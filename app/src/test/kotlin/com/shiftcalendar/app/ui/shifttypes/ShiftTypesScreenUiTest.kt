@@ -85,6 +85,11 @@ class ShiftTypesScreenUiTest {
         }
         composeRule.waitForIdle()
 
+        // List rows show only shift name and schedule time without Free/Busy subtitle
+        composeRule.onNodeWithText("07:00–19:00").assertIsDisplayed()
+        composeRule.onNodeWithText("Free", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Busy", substring = true).assertDoesNotExist()
+
         // Attempt deleting Day type that has an assignment -> blocked dialog appears
         composeRule.onNodeWithTag("delete_type_DAY").performClick()
         composeRule.onNodeWithTag("delete_blocked_dialog").assertIsDisplayed()

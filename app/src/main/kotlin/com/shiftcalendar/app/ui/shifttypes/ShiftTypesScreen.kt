@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shiftcalendar.app.ui.home.formatDetailedSchedule
-import com.shiftcalendar.core.domain.model.ShiftAvailability
 import com.shiftcalendar.core.domain.model.ShiftType
 import com.shiftcalendar.core.domain.time.ScheduleCalculator
 
@@ -213,7 +212,6 @@ private fun ShiftTypeRowCard(
         } else {
             Color(DARK_TILE_INK_ARGB)
         }
-    val availabilityLabel = if (shiftType.availability == ShiftAvailability.BUSY) "Busy" else "Free"
 
     Card(modifier = Modifier.fillMaxWidth().testTag("type_row_${shiftType.shortCode.value}")) {
         Row(
@@ -242,7 +240,7 @@ private fun ShiftTypeRowCard(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "${formatDetailedSchedule(shiftType.defaultSchedule)} · $availabilityLabel",
+                    text = formatDetailedSchedule(shiftType.defaultSchedule),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

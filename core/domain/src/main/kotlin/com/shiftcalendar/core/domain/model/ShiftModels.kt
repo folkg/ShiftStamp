@@ -95,6 +95,7 @@ public data class CalendarDescriptor(
     public val color: ArgbColor,
     public val isWritable: Boolean,
     public val category: CalendarAccountCategory = CalendarAccountCategory.OTHER,
+    public val isSynced: Boolean = true,
 ) {
     /** Stable identity used to re-bind synced calendars across device migrations. */
     public val identity: CalendarIdentity

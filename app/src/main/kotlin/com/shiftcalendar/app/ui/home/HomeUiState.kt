@@ -79,6 +79,14 @@ data class MonthGridData(
 )
 
 @Immutable
+data class MonthlyShiftCount(
+    val typeId: ShiftTypeId,
+    val name: String,
+    val color: ArgbColor,
+    val count: Int,
+)
+
+@Immutable
 data class UpcomingShiftUi(
     val date: LocalDate,
     val shiftName: String,

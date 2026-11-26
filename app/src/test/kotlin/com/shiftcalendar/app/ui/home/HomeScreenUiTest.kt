@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -28,6 +29,9 @@ import com.shiftcalendar.core.domain.model.ExternalCalendarEvent
 import com.shiftcalendar.core.domain.model.ShiftAssignment
 import com.shiftcalendar.core.domain.model.ShiftAvailability
 import com.shiftcalendar.core.domain.model.ShiftId
+import com.shiftcalendar.core.domain.model.ShiftTypeId
+import com.shiftcalendar.core.domain.model.ShiftTypeSnapshot
+import com.shiftcalendar.core.domain.model.ShortCode
 import com.shiftcalendar.core.domain.model.UserSettings
 import com.shiftcalendar.core.domain.port.IdGenerator
 import com.shiftcalendar.core.domain.usecase.AssignShiftsUseCase
@@ -43,6 +47,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
@@ -320,5 +325,122 @@ class HomeScreenUiTest {
         composeRule.onNodeWithTag("edit_instance_btn").assertDoesNotExist()
         composeRule.onNodeWithTag("detail_assign_header").assertDoesNotExist()
         composeRule.onNodeWithTag("overlay_event_ev-1").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `computeMonthlyShiftCounts counts visible month only and hides zero-count types`() {
+        val extTypeId = ShiftTypeId("ext-swg")
+        val assignments =
+            mapOf(
+                LocalDate.of(2026, 11, 5) to
+                    ShiftAssignment(
+                        id = ShiftId("a1"),
+                        date = LocalDate.of(2026, 11, 5),
+                        typeId = starterTypes[0].id,
+                        schedule = starterTypes[0].defaultSchedule,
+                        availability = ShiftAvailability.FREE,
+                    ),
+                LocalDate.of(2026, 11, 6) to
+                    ShiftAssignment(
+                        id = ShiftId("a2"),
+                        date = LocalDate.of(2026, 11, 6),
+                        typeId = starterTypes[0].id,
+                        schedule = starterTypes[0].defaultSchedule,
+                        availability = ShiftAvailability.FREE,
+                    ),
+                LocalDate.of(2026, 11, 7) to
+                    ShiftAssignment(
+                        id = ShiftId("a3"),
+                        date = LocalDate.of(2026, 11, 7),
+                        typeId = extTypeId,
+                        schedule = starterTypes[2].defaultSchedule,
+                        availability = ShiftAvailability.FREE,
+                        typeSnapshot =
+                            ShiftTypeSnapshot(
+                                id = extTypeId,
+                                name = "Swing Shift",
+                                shortCode = ShortCode("SWG"),
+                                color = ArgbColor(0xFFEF8C00.toInt()),
+                                availability = ShiftAvailability.FREE,
+                            ),
+                    ),
+                // Next month should be ignored
+                LocalDate.of(2026, 12, 1) to
+                    ShiftAssignment(
+                        id = ShiftId("dec-1"),
+                        date = LocalDate.of(2026, 12, 1),
+                        typeId = starterTypes[1].id,
+                        schedule = starterTypes[1].defaultSchedule,
+                        availability = ShiftAvailability.BUSY,
+                    ),
+            )
+
+        val counts =
+            computeMonthlyShiftCounts(
+                month = YearMonth.of(2026, 11),
+                assignments = assignments,
+                shiftTypes = starterTypes,
+                shiftTypesById = starterTypes.associateBy { item -> item.id },
+            )
+
+        assertThat(counts)
+            .containsExactly(
+                MonthlyShiftCount(starterTypes[0].id, starterTypes[0].name, starterTypes[0].color, 2),
+                MonthlyShiftCount(extTypeId, "Swing Shift", ArgbColor(0xFFEF8C00.toInt()), 1),
+            ).inOrder()
+    }
+
+    @Test
+    fun `monthly shift count strip hides on empty month and displays full names with counts`() {
+        val (vm, store) = createViewModel()
+        composeRule.setContent {
+            ShiftCalendarTheme {
+                HomeRoute(onNavigateToShiftTypes = {}, viewModel = vm)
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("monthly_shift_summary").assertDoesNotExist()
+
+        runBlocking {
+            store.seed(
+                calendarId,
+                listOf(
+                    ShiftAssignment(
+                        id = ShiftId("s-10"),
+                        date = LocalDate.of(2026, 11, 10),
+                        typeId = starterTypes[0].id,
+                        schedule = starterTypes[0].defaultSchedule,
+                        availability = ShiftAvailability.FREE,
+                        typeSnapshot = starterTypes[0].toSnapshot(),
+                    ),
+                    ShiftAssignment(
+                        id = ShiftId("s-11"),
+                        date = LocalDate.of(2026, 11, 11),
+                        typeId = starterTypes[0].id,
+                        schedule = starterTypes[0].defaultSchedule,
+                        availability = ShiftAvailability.FREE,
+                        typeSnapshot = starterTypes[0].toSnapshot(),
+                    ),
+                    ShiftAssignment(
+                        id = ShiftId("s-12"),
+                        date = LocalDate.of(2026, 11, 12),
+                        typeId = starterTypes[1].id,
+                        schedule = starterTypes[1].defaultSchedule,
+                        availability = ShiftAvailability.BUSY,
+                        typeSnapshot = starterTypes[1].toSnapshot(),
+                    ),
+                ),
+            )
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("monthly_shift_summary").assertIsDisplayed()
+        composeRule.onNodeWithTag("month_count_${starterTypes[0].id.value}").assertTextContains("2")
+        composeRule.onNodeWithTag("month_count_${starterTypes[0].id.value}").assertTextContains("Day")
+        composeRule.onNodeWithTag("month_count_${starterTypes[1].id.value}").assertTextContains("1")
+        composeRule.onNodeWithTag("month_count_${starterTypes[1].id.value}").assertTextContains("Night")
+        // Zero-count Off shift type is hidden
+        composeRule.onNodeWithTag("month_count_${starterTypes[2].id.value}").assertDoesNotExist()
+        composeRule.onNodeWithText("Off").assertDoesNotExist()
     }
 }

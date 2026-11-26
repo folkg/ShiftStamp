@@ -130,4 +130,35 @@ class SettingsScreenUiTest {
         }
         composeRule.onNodeWithTag("read_only_badge", useUnmergedTree = true).assertIsDisplayed()
     }
+
+    @Test
+    fun `overlay picker flags unsynced calendars with badge and hint card`() {
+        val syncedCal =
+            CalendarDescriptor(CalendarId("1"), "Personal", "user@gmail.com", ArgbColor(0xFF00897B.toInt()), true)
+        val unsyncedSubCal =
+            CalendarDescriptor(
+                id = CalendarId("9"),
+                displayName = "Work Outlook (URL)",
+                accountLabel = "user@gmail.com",
+                color = ArgbColor(0xFF8E24AA.toInt()),
+                isWritable = false,
+                isSynced = false,
+            )
+
+        composeRule.setContent {
+            ShiftCalendarTheme {
+                OverlayCalendarsPickerDialog(
+                    calendars = persistentListOf(syncedCal, unsyncedSubCal),
+                    selectedIds = persistentSetOf(),
+                    onToggle = {},
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("overlay_calendar_picker_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("not_synced_badge", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("not_synced_hint_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("not_synced_open_calendar_btn").assertIsDisplayed()
+    }
 }

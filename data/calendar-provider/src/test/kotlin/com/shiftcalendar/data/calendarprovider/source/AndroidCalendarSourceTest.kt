@@ -72,6 +72,7 @@ class AndroidCalendarSourceTest {
                         "com.google",
                         0xFF8E24AA.toInt(),
                         CalendarContract.Calendars.CAL_ACCESS_READ,
+                        syncEvents = 0,
                     ),
                     FakeCalendarRow(
                         4L,
@@ -90,8 +91,10 @@ class AndroidCalendarSourceTest {
             assertThat(result.value).hasSize(3)
             val byId = result.value.associateBy { cal -> cal.id }
             assertThat(byId[CalendarId("1")]?.isWritable).isTrue()
+            assertThat(byId[CalendarId("1")]?.isSynced).isTrue()
             assertThat(byId[CalendarId("2")]?.isWritable).isTrue()
             assertThat(byId[CalendarId("3")]?.isWritable).isFalse()
+            assertThat(byId[CalendarId("3")]?.isSynced).isFalse()
             assertThat(byId[CalendarId("4")]).isNull()
         }
 

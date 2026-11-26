@@ -65,6 +65,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shiftcalendar.app.ui.components.CalendarSyncHelpDialog
+import com.shiftcalendar.app.ui.components.NotSyncedCalendarBadge
+import com.shiftcalendar.app.ui.components.NotSyncedCalendarHintCard
 import com.shiftcalendar.app.ui.components.ReadOnlyCalendarBadge
 import com.shiftcalendar.app.ui.components.detectInstalledCalendarApps
 import com.shiftcalendar.app.ui.components.groupCalendarsByCategory
@@ -185,6 +187,7 @@ fun OnboardingScreen(
                 OnboardingStep.OVERLAY_CALENDARS -> {
                     OverlayCalendarsStepContent(
                         uiState = uiState,
+                        onRefresh = onRefreshCalendars,
                         onToggleOverlay = onToggleOverlayCalendar,
                         onBack = { onStepChange(OnboardingStep.TARGET_CALENDAR) },
                         onNext = { onStepChange(OnboardingStep.STARTER_TYPES) },
@@ -400,9 +403,16 @@ private fun CalendarRadioRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (!calendar.isWritable) {
-                ReadOnlyCalendarBadge()
-                Spacer(modifier = Modifier.width(6.dp))
+            when {
+                !calendar.isSynced -> {
+                    NotSyncedCalendarBadge()
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+
+                !calendar.isWritable -> {
+                    ReadOnlyCalendarBadge()
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
             }
             RadioButton(selected = selected, onClick = onSelect)
         }
@@ -412,17 +422,28 @@ private fun CalendarRadioRow(
 @Composable
 private fun OverlayCalendarsStepContent(
     uiState: OnboardingUiState,
+    onRefresh: () -> Unit,
     onToggleOverlay: (CalendarId) -> Unit,
     onBack: () -> Unit,
     onNext: () -> Unit,
 ) {
     val groupedOverlays = remember(uiState.calendars) { groupCalendarsByCategory(uiState.calendars) }
+    val hasUnsynced = uiState.calendars.any { cal -> !cal.isSynced }
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = "Overlay Calendars (Optional)",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "Overlay Calendars (Optional)",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            IconButton(onClick = onRefresh) {
+                Icon(imageVector = Icons.Filled.Refresh, contentDescription = "Refresh list")
+            }
+        }
         Text(
             text = "Choose other calendars to show read-only underneath your shifts.",
             style = MaterialTheme.typography.bodySmall,
@@ -470,11 +491,18 @@ private fun OverlayCalendarsStepContent(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                            if (!cal.isSynced) {
+                                NotSyncedCalendarBadge()
+                                Spacer(modifier = Modifier.width(6.dp))
+                            }
                             Checkbox(checked = checked, onCheckedChange = { onToggleOverlay(cal.id) })
                         }
                     }
                 }
             }
+        }
+        if (hasUnsynced) {
+            NotSyncedCalendarHintCard()
         }
         Row(
             modifier = Modifier.fillMaxWidth(),

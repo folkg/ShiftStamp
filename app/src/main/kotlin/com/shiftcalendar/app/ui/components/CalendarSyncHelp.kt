@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -125,7 +126,9 @@ fun CalendarSyncHelpDialog(
                         title = "Google Calendar",
                         body =
                             "Pick any calendar under your Google account to sync across phones and the web. " +
-                                "Creating a dedicated 'Shifts' calendar in Google Calendar keeps shifts organized.",
+                                "Creating a dedicated 'Shifts' calendar in Google Calendar keeps shifts organized. " +
+                                "Subscribed URL calendars may need per-calendar Sync turned on inside Google " +
+                                "Calendar's Settings.",
                         actionLabel = if (detectedApps.hasGoogleCalendar) "Open Google Calendar" else null,
                         onAction = { launchInstalledApp(context, GOOGLE_CALENDAR_PKG) },
                         actionTag = "sync_help_open_google_btn",
@@ -336,6 +339,66 @@ fun ReadOnlyCalendarBadge(modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
         )
+    }
+}
+
+@Composable
+fun NotSyncedCalendarBadge(modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(READ_ONLY_BADGE_CORNER_DP.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        modifier = modifier.testTag("not_synced_badge"),
+    ) {
+        Text(
+            text = "Not synced",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+}
+
+@Composable
+fun NotSyncedCalendarHintCard(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val hasGoogleCalendar = remember(context) { isPackageInstalled(context, GOOGLE_CALENDAR_PKG) }
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier.fillMaxWidth().testTag("not_synced_hint_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text =
+                    "Calendars marked 'Not synced' aren't downloading events to this phone yet. " +
+                        "Open Google Calendar \u2192 Settings \u2192 tap the calendar \u2192 turn Sync on, " +
+                        "then tap Refresh.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(
+                onClick = {
+                    if (hasGoogleCalendar) {
+                        launchInstalledApp(context, GOOGLE_CALENDAR_PKG)
+                    } else {
+                        openDeviceSyncSettings(context)
+                    }
+                },
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
+                modifier = Modifier.testTag("not_synced_open_calendar_btn"),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(LINK_ICON_SIZE_DP.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(text = if (hasGoogleCalendar) "Open Google Calendar" else "Open sync settings")
+            }
+        }
     }
 }
 

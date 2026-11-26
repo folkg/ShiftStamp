@@ -121,6 +121,7 @@ internal class AndroidCalendarSource
             val accountTypeIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.ACCOUNT_TYPE)
             val colorIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_COLOR)
             val accessIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL)
+            val syncEventsIdx = cursor.getColumnIndexOrThrow(CalendarContract.Calendars.SYNC_EVENTS)
             return buildList {
                 while (cursor.moveToNext()) {
                     val access = cursor.getInt(accessIdx)
@@ -151,6 +152,7 @@ internal class AndroidCalendarSource
                             color = ArgbColor(cursor.getInt(colorIdx)),
                             isWritable = access >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR,
                             category = category,
+                            isSynced = cursor.getInt(syncEventsIdx) == 1,
                         ),
                     )
                 }
@@ -218,6 +220,7 @@ internal class AndroidCalendarSource
                     CalendarContract.Calendars.ACCOUNT_TYPE,
                     CalendarContract.Calendars.CALENDAR_COLOR,
                     CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
+                    CalendarContract.Calendars.SYNC_EVENTS,
                 )
         }
     }

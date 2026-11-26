@@ -35,6 +35,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.shiftcalendar.app.ui.components.NotSyncedCalendarBadge
+import com.shiftcalendar.app.ui.components.NotSyncedCalendarHintCard
 import com.shiftcalendar.app.ui.components.ReadOnlyCalendarBadge
 import com.shiftcalendar.app.ui.components.groupCalendarsByCategory
 import com.shiftcalendar.core.domain.model.CalendarDescriptor
@@ -140,9 +142,16 @@ fun TargetCalendarPickerDialog(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    if (!cal.isWritable) {
-                                        ReadOnlyCalendarBadge()
-                                        Spacer(modifier = Modifier.width(6.dp))
+                                    when {
+                                        !cal.isSynced -> {
+                                            NotSyncedCalendarBadge()
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                        }
+
+                                        !cal.isWritable -> {
+                                            ReadOnlyCalendarBadge()
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                        }
                                     }
                                     RadioButton(selected = cal.id == selectedId, onClick = null)
                                 }
@@ -171,59 +180,86 @@ fun OverlayCalendarsPickerDialog(
     onToggle: (CalendarId) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onRefresh: () -> Unit = {},
 ) {
     val grouped = remember(calendars) { groupCalendarsByCategory(calendars) }
+    val hasUnsynced = calendars.any { cal -> !cal.isSynced }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier.testTag("overlay_calendar_picker_dialog"),
-        title = { Text(text = "Overlay Calendars") },
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(text = "Overlay Calendars")
+                IconButton(onClick = onRefresh) {
+                    Icon(imageVector = Icons.Filled.Refresh, contentDescription = "Refresh")
+                }
+            }
+        },
         text = {
             if (grouped.isEmpty()) {
                 Text(text = "No calendars found on device.")
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = DIALOG_LIST_MAX_DP.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    grouped.forEach { group ->
-                        item(key = "ov_hdr_${group.category.name}") {
-                            Text(
-                                text = group.title,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-                            )
-                        }
-                        items(items = group.calendars, key = { cal -> "ov_${cal.id.value}" }) { cal ->
-                            val checked = cal.id in selectedIds
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onToggle(cal.id) }
-                                        .padding(vertical = 6.dp)
-                                        .testTag("settings_overlay_option_${cal.id.value}"),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyColumn(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false)
+                                .heightIn(max = DIALOG_LIST_MAX_DP.dp)
+                                .testTag("settings_overlay_calendar_list"),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        grouped.forEach { group ->
+                            item(key = "ov_hdr_${group.category.name}") {
+                                Text(
+                                    text = group.title,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+                                )
+                            }
+                            items(items = group.calendars, key = { cal -> "ov_${cal.id.value}" }) { cal ->
+                                val checked = cal.id in selectedIds
+                                Row(
                                     modifier =
                                         Modifier
-                                            .size(10.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(cal.color.value)),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = cal.displayName, style = MaterialTheme.typography.bodyLarge)
-                                    Text(
-                                        text = cal.accountLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            .fillMaxWidth()
+                                            .clickable { onToggle(cal.id) }
+                                            .padding(vertical = 6.dp)
+                                            .testTag("settings_overlay_option_${cal.id.value}"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(cal.color.value)),
                                     )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(text = cal.displayName, style = MaterialTheme.typography.bodyLarge)
+                                        Text(
+                                            text = cal.accountLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    if (!cal.isSynced) {
+                                        NotSyncedCalendarBadge()
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                    }
+                                    Checkbox(checked = checked, onCheckedChange = null)
                                 }
-                                Checkbox(checked = checked, onCheckedChange = null)
                             }
                         }
+                    }
+                    if (hasUnsynced) {
+                        NotSyncedCalendarHintCard()
                     }
                 }
             }

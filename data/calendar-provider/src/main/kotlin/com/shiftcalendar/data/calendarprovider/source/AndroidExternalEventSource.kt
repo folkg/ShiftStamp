@@ -51,7 +51,7 @@ internal class AndroidExternalEventSource
             to: LocalDate,
         ): Flow<StoreResult<Map<LocalDate, List<ExternalCalendarEvent>>>> =
             context.contentResolver
-                .observeCalendarChanges(CalendarContract.Events.CONTENT_URI, OBSERVER_DEBOUNCE_MS)
+                .observeCalendarChanges(CalendarContract.CONTENT_URI, OBSERVER_DEBOUNCE_MS)
                 .map { queryOverlayEvents(calendarIds, from, to) }
                 .flowOn(ioDispatcher)
 
@@ -125,9 +125,17 @@ internal class AndroidExternalEventSource
             val endIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.END)
             val allDayIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.ALL_DAY)
             val colorIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.DISPLAY_COLOR)
+            val calColorIdx = cursor.getColumnIndexOrThrow(CalendarContract.Instances.CALENDAR_COLOR)
 
             while (cursor.moveToNext()) {
                 if (ShiftMetadataCodec.hasShiftTag(cursor.getString(descIdx))) continue
+                val rawDisplayColor = cursor.getInt(colorIdx)
+                val resolvedColor =
+                    if (rawDisplayColor != 0) {
+                        rawDisplayColor
+                    } else {
+                        cursor.getInt(calColorIdx).takeIf { value -> value != 0 } ?: DEFAULT_EVENT_COLOR
+                    }
                 val row =
                     RawInstanceRow(
                         providerEventId = cursor.getLong(eventIdIdx).toString(),
@@ -136,7 +144,7 @@ internal class AndroidExternalEventSource
                         beginMillis = cursor.getLong(beginIdx),
                         endMillis = cursor.getLong(endIdx),
                         isAllDay = cursor.getInt(allDayIdx) == 1,
-                        displayColor = ArgbColor(cursor.getInt(colorIdx)),
+                        displayColor = ArgbColor(resolvedColor),
                     )
                 val event = mapRowToEvent(row)
                 if (!event.endDateInclusive.isBefore(from) && !event.startDate.isAfter(to)) {
@@ -204,6 +212,7 @@ internal class AndroidExternalEventSource
             const val OBSERVER_DEBOUNCE_MS = 150L
             const val QUERY_END_BUFFER_DAYS = 2L
             const val DEFAULT_EVENT_TITLE = "(No title)"
+            const val DEFAULT_EVENT_COLOR = 0xFF78909C.toInt()
 
             val INSTANCE_PROJECTION =
                 arrayOf(
@@ -215,6 +224,7 @@ internal class AndroidExternalEventSource
                     CalendarContract.Instances.END,
                     CalendarContract.Instances.ALL_DAY,
                     CalendarContract.Instances.DISPLAY_COLOR,
+                    CalendarContract.Instances.CALENDAR_COLOR,
                 )
         }
     }
