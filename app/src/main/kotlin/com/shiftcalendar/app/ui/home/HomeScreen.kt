@@ -1,12 +1,19 @@
 package com.shiftcalendar.app.ui.home
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EditCalendar
@@ -136,9 +143,26 @@ fun HomeScreen(
                     displayedMonth = displayedMonth,
                 )
             },
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             floatingActionButton = {
-                if (uiState.entryMode == HomeEntryMode.View && uiState.shiftTypes.isNotEmpty()) {
+                AnimatedVisibility(
+                    visible =
+                        uiState.entryMode == HomeEntryMode.View &&
+                            uiState.shiftTypes.isNotEmpty() &&
+                            uiState.snackbar == null,
+                    enter =
+                        fadeIn(animationSpec = tween(FAB_ENTER_ANIM_MS)) +
+                            scaleIn(
+                                animationSpec = tween(FAB_ENTER_ANIM_MS),
+                                initialScale = FAB_ANIM_SCALE,
+                            ),
+                    exit =
+                        fadeOut(animationSpec = tween(FAB_EXIT_ANIM_MS)) +
+                            scaleOut(
+                                animationSpec = tween(FAB_EXIT_ANIM_MS),
+                                targetScale = FAB_ANIM_SCALE,
+                            ),
+                    label = "stamp_fab_visibility",
+                ) {
                     ExtendedFloatingActionButton(
                         onClick = { onAction(HomeAction.EnterStampMode) },
                         icon = { Icon(imageVector = Icons.Filled.EditCalendar, contentDescription = null) },
@@ -196,6 +220,15 @@ fun HomeScreen(
                 )
             }
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+        )
 
         val detailDate = uiState.selectedDayDetailDate
         if (detailDate != null) {
@@ -334,3 +367,6 @@ private fun BannerSurface(
 }
 
 private const val MONTH_RANGE_YEARS = 5L
+private const val FAB_ENTER_ANIM_MS = 180
+private const val FAB_EXIT_ANIM_MS = 120
+private const val FAB_ANIM_SCALE = 0.85f

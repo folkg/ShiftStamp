@@ -1,15 +1,26 @@
 package com.shiftcalendar.app.ui.components
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -18,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,6 +81,7 @@ fun CalendarSyncHelpDialog(
     showCreateLocalAction: Boolean = false,
     onCreateLocalCalendar: (() -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier.testTag("calendar_sync_help_dialog"),
@@ -98,7 +111,13 @@ fun CalendarSyncHelpDialog(
                                 "Open Outlook > Settings > select your account > turn on Sync " +
                                 "calendars, then tap Refresh."
                         }
-                    SyncTipCard(title = "Outlook for Android", body = outlookBody)
+                    SyncTipCard(
+                        title = "Outlook for Android",
+                        body = outlookBody,
+                        actionLabel = if (detectedApps.hasOutlook) "Open Outlook" else null,
+                        onAction = { launchInstalledApp(context, OUTLOOK_PKG) },
+                        actionTag = "sync_help_open_outlook_btn",
+                    )
                 }
                 if (detectedApps.hasGoogleCalendar || !detectedApps.hasOutlook) {
                     SyncTipCard(
@@ -106,12 +125,18 @@ fun CalendarSyncHelpDialog(
                         body =
                             "Pick any calendar under your Google account to sync across phones and the web. " +
                                 "Creating a dedicated 'Shifts' calendar in Google Calendar keeps shifts organized.",
+                        actionLabel = if (detectedApps.hasGoogleCalendar) "Open Google Calendar" else null,
+                        onAction = { launchInstalledApp(context, GOOGLE_CALENDAR_PKG) },
+                        actionTag = "sync_help_open_google_btn",
                     )
                 }
                 if (detectedApps.hasDavx5) {
                     SyncTipCard(
                         title = "DAVx5 / CalDAV",
                         body = "Your DAVx5 calendars appear automatically after syncing in the DAVx5 app.",
+                        actionLabel = "Open DAVx5",
+                        onAction = { launchInstalledApp(context, DAVX5_PKG) },
+                        actionTag = "sync_help_open_davx5_btn",
                     )
                 }
                 LocalCalendarTipCard(
@@ -119,6 +144,19 @@ fun CalendarSyncHelpDialog(
                     onCreateLocalCalendar = onCreateLocalCalendar,
                     onDismiss = onDismiss,
                 )
+                TextButton(
+                    onClick = { openDeviceSyncSettings(context) },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                    modifier = Modifier.testTag("sync_help_device_sync_btn"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Settings,
+                        contentDescription = null,
+                        modifier = Modifier.size(LINK_ICON_SIZE_DP.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = "Open Android sync settings")
+                }
             }
         },
         confirmButton = {
@@ -183,6 +221,9 @@ private fun LocalCalendarTipCard(
 private fun SyncTipCard(
     title: String,
     body: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    actionTag: String? = null,
 ) {
     Surface(
         shape = MaterialTheme.shapes.medium,
@@ -203,7 +244,62 @@ private fun SyncTipCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (actionLabel != null && onAction != null) {
+                TextButton(
+                    onClick = onAction,
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
+                    modifier = if (actionTag != null) Modifier.testTag(actionTag) else Modifier,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(LINK_ICON_SIZE_DP.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(text = actionLabel)
+                }
+            }
         }
+    }
+}
+
+private fun launchInstalledApp(
+    context: Context,
+    packageName: String,
+) {
+    val intent =
+        context.packageManager
+            .getLaunchIntentForPackage(packageName)
+            ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            ?: return
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        openDeviceSyncSettings(context)
+    } catch (_: SecurityException) {
+        openDeviceSyncSettings(context)
+    }
+}
+
+private fun openDeviceSyncSettings(context: Context) {
+    val syncIntent =
+        Intent(Settings.ACTION_SYNC_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    try {
+        context.startActivity(syncIntent)
+    } catch (_: ActivityNotFoundException) {
+        val fallback =
+            Intent(Settings.ACTION_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        try {
+            context.startActivity(fallback)
+        } catch (_: ActivityNotFoundException) {
+            Unit
+        }
+    } catch (_: SecurityException) {
+        Unit
     }
 }
 
@@ -226,6 +322,7 @@ private fun isPackageInstalled(
         false
     }
 
+private const val LINK_ICON_SIZE_DP = 16
 private const val GOOGLE_CALENDAR_PKG = "com.google.android.calendar"
 private const val OUTLOOK_PKG = "com.microsoft.office.outlook"
 private const val DAVX5_PKG = "at.bitfire.davdroid"

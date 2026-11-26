@@ -109,6 +109,7 @@ class HomeScreenUiTest {
 
         composeRule.onNodeWithTag("enter_stamp_btn").performClick()
         composeRule.onNodeWithTag("stamp_mode_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("stamp_clear_next_btn").assertTextContains("Remove")
 
         // Tap DAY -> stamps Nov 15 and advances to Nov 16
         composeRule.onNodeWithTag("stamp_btn_DAY").performClick()
@@ -154,9 +155,18 @@ class HomeScreenUiTest {
         composeRule.onNodeWithTag("day_2026-11-10").performTouchInput { longClick() }
         composeRule.onNodeWithTag("multi_select_bar").assertIsDisplayed()
         composeRule.onNodeWithTag("multi_select_count").assertTextContains("1 selected")
+        composeRule.onNodeWithTag("multi_select_done_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("multi_select_clear_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("batch_clear_btn").assertTextContains("Remove")
 
         // Swiping across a day cell does NOT drag-select extra days
         composeRule.onNodeWithTag("day_2026-11-10").performTouchInput { swipeRight() }
+        composeRule.onNodeWithTag("multi_select_count").assertTextContains("1 selected")
+
+        // Clear selection from bottom bar -> resets to 0 selected, then re-select scattered dates
+        composeRule.onNodeWithTag("multi_select_clear_btn").performClick()
+        composeRule.onNodeWithTag("multi_select_count").assertTextContains("0 selected")
+        composeRule.onNodeWithTag("day_2026-11-10").performClick()
         composeRule.onNodeWithTag("multi_select_count").assertTextContains("1 selected")
 
         // Tap scattered second date with existing shift

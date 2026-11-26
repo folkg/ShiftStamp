@@ -11,16 +11,30 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -32,7 +46,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
 import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,11 +67,11 @@ fun HomeTopBar(
     modifier: Modifier = Modifier,
     displayedMonth: YearMonth = uiState.visibleMonth,
 ) {
-    when (val mode = uiState.entryMode) {
+    when (uiState.entryMode) {
         HomeEntryMode.View -> {
             ViewModeTopBar(
                 displayedMonth = displayedMonth,
-                todayMonth = YearMonth.from(uiState.today),
+                today = uiState.today,
                 onAction = onAction,
                 onNavigateToShiftTypes = onNavigateToShiftTypes,
                 onNavigateToSettings = onNavigateToSettings,
@@ -67,25 +89,7 @@ fun HomeTopBar(
         is HomeEntryMode.MultiSelect -> {
             TopAppBar(
                 modifier = modifier,
-                title = {
-                    Text(
-                        text = "${mode.selectedDates.size} selected",
-                        modifier = Modifier.testTag("multi_select_count"),
-                    )
-                },
-                actions = {
-                    if (mode.selectedDates.isNotEmpty()) {
-                        TextButton(onClick = { onAction(HomeAction.ClearMultiSelection) }) {
-                            Text(text = "Clear selection")
-                        }
-                    }
-                    TextButton(
-                        onClick = { onAction(HomeAction.ExitEntryMode) },
-                        modifier = Modifier.testTag("multi_select_done_btn"),
-                    ) {
-                        Text(text = "Done")
-                    }
-                },
+                title = { Text(text = "Select Days") },
             )
         }
 
@@ -107,13 +111,14 @@ fun HomeTopBar(
 @Composable
 private fun ViewModeTopBar(
     displayedMonth: YearMonth,
-    todayMonth: YearMonth,
+    today: LocalDate,
     onAction: (HomeAction) -> Unit,
     onNavigateToShiftTypes: () -> Unit,
     onNavigateToSettings: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val todayMonth = YearMonth.from(today)
 
     TopAppBar(
         modifier = modifier,
@@ -176,7 +181,7 @@ private fun ViewModeTopBar(
                     onClick = { onAction(HomeAction.JumpToToday) },
                     modifier = Modifier.testTag("today_btn"),
                 ) {
-                    Icon(imageVector = Icons.Outlined.Today, contentDescription = "Today")
+                    DynamicTodayIcon(dayOfMonth = today.dayOfMonth)
                 }
             }
             IconButton(
@@ -191,6 +196,7 @@ private fun ViewModeTopBar(
             ) {
                 DropdownMenuItem(
                     text = { Text(text = "Shift Types") },
+                    leadingIcon = { Icon(imageVector = Icons.Outlined.Style, contentDescription = null) },
                     onClick = {
                         menuExpanded = false
                         onNavigateToShiftTypes()
@@ -199,6 +205,7 @@ private fun ViewModeTopBar(
                 )
                 DropdownMenuItem(
                     text = { Text(text = "Copy previous month") },
+                    leadingIcon = { Icon(imageVector = Icons.Outlined.ContentCopy, contentDescription = null) },
                     onClick = {
                         menuExpanded = false
                         onAction(HomeAction.OpenCopyPreviousMonth)
@@ -208,6 +215,7 @@ private fun ViewModeTopBar(
                 if (onNavigateToSettings != null) {
                     DropdownMenuItem(
                         text = { Text(text = "Settings") },
+                        leadingIcon = { Icon(imageVector = Icons.Outlined.Settings, contentDescription = null) },
                         onClick = {
                             menuExpanded = false
                             onNavigateToSettings()
@@ -220,8 +228,86 @@ private fun ViewModeTopBar(
     )
 }
 
+@Composable
+private fun DynamicTodayIcon(dayOfMonth: Int) {
+    val tint = LocalContentColor.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.semantics { contentDescription = "Today" },
+    ) {
+        Row(
+            modifier = Modifier.width(TODAY_RING_SPAN_DP.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(width = TODAY_RING_WIDTH_DP.dp, height = TODAY_RING_HEIGHT_DP.dp)
+                        .background(tint, RoundedCornerShape(1.dp)),
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .size(width = TODAY_RING_WIDTH_DP.dp, height = TODAY_RING_HEIGHT_DP.dp)
+                        .background(tint, RoundedCornerShape(1.dp)),
+            )
+        }
+        Column(
+            modifier =
+                Modifier
+                    .size(width = TODAY_BODY_SIZE_DP.dp, height = TODAY_BODY_HEIGHT_DP.dp)
+                    .border(
+                        width = TODAY_BORDER_DP.dp,
+                        color = tint,
+                        shape = RoundedCornerShape(TODAY_CORNER_DP.dp),
+                    ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(TODAY_HEADER_STRIP_DP.dp)
+                        .background(tint),
+            )
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = dayOfMonth.toString(),
+                    style =
+                        MaterialTheme.typography.labelSmall.copy(
+                            fontSize = TODAY_DAY_SP.sp,
+                            lineHeight = TODAY_DAY_SP.sp,
+                            fontWeight = FontWeight.Bold,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            lineHeightStyle =
+                                LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both,
+                                ),
+                        ),
+                    color = tint,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
 private const val TITLE_ANIM_DURATION_MS = 200
 private const val EXIT_ANIM_DURATION_MS = 140
 private const val TODAY_BTN_ANIM_MS = 180
 private const val TODAY_BTN_SCALE = 0.85f
 private const val SLIDE_OFFSET_DIVISOR = 3
+private const val TODAY_RING_SPAN_DP = 10
+private const val TODAY_RING_WIDTH_DP = 2
+private const val TODAY_RING_HEIGHT_DP = 2
+private const val TODAY_BODY_SIZE_DP = 20
+private const val TODAY_BODY_HEIGHT_DP = 18
+private const val TODAY_BORDER_DP = 1.75f
+private const val TODAY_CORNER_DP = 3
+private const val TODAY_HEADER_STRIP_DP = 3
+private const val TODAY_DAY_SP = 10
