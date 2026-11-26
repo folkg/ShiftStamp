@@ -74,11 +74,6 @@ fun StampModeBar(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                RemovePaletteTile(
-                    onClick = { onAction(HomeAction.StampClearAndNext) },
-                    enabled = hasShiftOnCursor,
-                    modifier = Modifier.testTag("stamp_clear_next_btn"),
-                )
                 shiftTypes.forEach { shiftType ->
                     ShiftPaletteButton(
                         shiftType = shiftType,
@@ -86,6 +81,11 @@ fun StampModeBar(
                         modifier = Modifier.testTag("stamp_btn_${shiftType.shortCode.value}"),
                     )
                 }
+                RemovePaletteTile(
+                    onClick = { onAction(HomeAction.StampClearAndNext) },
+                    enabled = hasShiftOnCursor,
+                    modifier = Modifier.testTag("stamp_clear_next_btn"),
+                )
             }
         }
     }
