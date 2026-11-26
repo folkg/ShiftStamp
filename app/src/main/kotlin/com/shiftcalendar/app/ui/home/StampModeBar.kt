@@ -2,6 +2,7 @@ package com.shiftcalendar.app.ui.home
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -70,7 +72,13 @@ fun StampModeBar(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
+                RemovePaletteTile(
+                    onClick = { onAction(HomeAction.StampClearAndNext) },
+                    enabled = hasShiftOnCursor,
+                    modifier = Modifier.testTag("stamp_clear_next_btn"),
+                )
                 shiftTypes.forEach { shiftType ->
                     ShiftPaletteButton(
                         shiftType = shiftType,
@@ -78,11 +86,6 @@ fun StampModeBar(
                         modifier = Modifier.testTag("stamp_btn_${shiftType.shortCode.value}"),
                     )
                 }
-                RemovePaletteTile(
-                    onClick = { onAction(HomeAction.StampClearAndNext) },
-                    enabled = hasShiftOnCursor,
-                    modifier = Modifier.testTag("stamp_clear_next_btn"),
-                )
             }
         }
     }
@@ -184,18 +187,31 @@ internal fun RemovePaletteTile(
                 disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA),
             ),
         border = BorderStroke(1.dp, borderColor),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-        modifier = modifier.heightIn(min = PALETTE_TILE_MIN_HEIGHT_DP.dp),
+        contentPadding =
+            PaddingValues(
+                horizontal = PALETTE_HORIZONTAL_PADDING_DP.dp,
+                vertical = PALETTE_VERTICAL_PADDING_DP.dp,
+            ),
+        modifier =
+            modifier
+                .widthIn(min = PALETTE_TILE_MIN_WIDTH_DP.dp)
+                .heightIn(min = PALETTE_TILE_MIN_HEIGHT_DP.dp),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                imageVector = Icons.Outlined.Delete,
-                contentDescription = null,
-                modifier = Modifier.size(ACTION_ICON_SIZE_DP.dp),
-            )
+            Box(
+                modifier = Modifier.heightIn(min = PALETTE_TOP_SLOT_DP.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = null,
+                    modifier = Modifier.size(ACTION_ICON_SIZE_DP.dp),
+                )
+            }
             Text(
                 text = "Remove",
-                fontSize = REMOVE_LABEL_SP.sp,
+                fontSize = SHIFT_TIME_SP.sp,
+                lineHeight = SHIFT_CAPTION_LINE_HEIGHT_SP.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 softWrap = false,
@@ -221,26 +237,40 @@ fun ShiftPaletteButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = PALETTE_TILE_MIN_HEIGHT_DP.dp),
+        modifier =
+            modifier
+                .widthIn(min = PALETTE_TILE_MIN_WIDTH_DP.dp)
+                .heightIn(min = PALETTE_TILE_MIN_HEIGHT_DP.dp),
         shape = RoundedCornerShape(PALETTE_TILE_CORNER_DP.dp),
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = bgColor,
                 contentColor = contentColor,
             ),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        contentPadding =
+            PaddingValues(
+                horizontal = PALETTE_HORIZONTAL_PADDING_DP.dp,
+                vertical = PALETTE_VERTICAL_PADDING_DP.dp,
+            ),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = shiftType.shortCode.value,
-                fontWeight = FontWeight.Bold,
-                fontSize = SHIFT_CODE_SP.sp,
-                maxLines = 1,
-                softWrap = false,
-            )
+            Box(
+                modifier = Modifier.heightIn(min = PALETTE_TOP_SLOT_DP.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = shiftType.shortCode.value,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = SHIFT_CODE_SP.sp,
+                    lineHeight = SHIFT_CODE_LINE_HEIGHT_SP.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
             Text(
                 text = formatCompactSchedule(shiftType.defaultSchedule),
                 fontSize = SHIFT_TIME_SP.sp,
+                lineHeight = SHIFT_CAPTION_LINE_HEIGHT_SP.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -251,10 +281,15 @@ fun ShiftPaletteButton(
 private const val PALETTE_DARK_TEXT_ARGB = 0xFF111318
 private const val ACTION_ICON_SIZE_DP = 18
 private const val COMPACT_ICON_BTN_DP = 40
-private const val PALETTE_TILE_MIN_HEIGHT_DP = 48
+private const val PALETTE_TILE_MIN_WIDTH_DP = 64
+private const val PALETTE_TILE_MIN_HEIGHT_DP = 52
+private const val PALETTE_TOP_SLOT_DP = 20
+private const val PALETTE_HORIZONTAL_PADDING_DP = 12
+private const val PALETTE_VERTICAL_PADDING_DP = 8
 private const val PALETTE_TILE_CORNER_DP = 10
-private const val REMOVE_LABEL_SP = 10
 private const val SHIFT_CODE_SP = 14
+private const val SHIFT_CODE_LINE_HEIGHT_SP = 18
 private const val SHIFT_TIME_SP = 10
+private const val SHIFT_CAPTION_LINE_HEIGHT_SP = 14
 private const val DISABLED_CONTENT_ALPHA = 0.38f
 private const val REMOVE_BORDER_ENABLED_ALPHA = 0.5f

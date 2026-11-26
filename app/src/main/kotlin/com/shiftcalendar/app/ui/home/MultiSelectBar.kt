@@ -112,7 +112,13 @@ fun MultiSelectBar(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
+                    RemovePaletteTile(
+                        onClick = { onAction(HomeAction.ClearSelectedShifts) },
+                        enabled = hasRemovableShifts,
+                        modifier = Modifier.testTag("batch_clear_btn"),
+                    )
                     shiftTypes.forEach { shiftType ->
                         ShiftPaletteButton(
                             shiftType = shiftType,
@@ -121,11 +127,6 @@ fun MultiSelectBar(
                             enabled = mode.selectedDates.isNotEmpty(),
                         )
                     }
-                    RemovePaletteTile(
-                        onClick = { onAction(HomeAction.ClearSelectedShifts) },
-                        enabled = hasRemovableShifts,
-                        modifier = Modifier.testTag("batch_clear_btn"),
-                    )
                 }
             }
         }
