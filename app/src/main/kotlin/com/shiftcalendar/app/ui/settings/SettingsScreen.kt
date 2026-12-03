@@ -19,7 +19,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shiftcalendar.app.ui.components.CalendarSyncHelpDialog
+import com.shiftcalendar.app.ui.components.DismissibleSnackbarHost
 import com.shiftcalendar.app.ui.components.ReadOnlyCalendarBadge
 import com.shiftcalendar.app.ui.components.detectInstalledCalendarApps
 import com.shiftcalendar.app.ui.components.hasWritableLocalCalendar
@@ -127,7 +127,7 @@ fun SettingsScreen(
                     },
                 )
             },
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            snackbarHost = { DismissibleSnackbarHost(hostState = snackbarHostState) },
         ) { innerPadding ->
             Column(
                 modifier =

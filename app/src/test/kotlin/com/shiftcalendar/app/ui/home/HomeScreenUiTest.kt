@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -442,5 +443,39 @@ class HomeScreenUiTest {
         // Zero-count Off shift type is hidden
         composeRule.onNodeWithTag("month_count_${starterTypes[2].id.value}").assertDoesNotExist()
         composeRule.onNodeWithText("Off").assertDoesNotExist()
+    }
+
+    @Test
+    fun `snackbar lifts Stamp FAB above bar and swiping dismisses it back to rest`() {
+        val (vm, _) = createViewModel()
+        composeRule.setContent {
+            ShiftCalendarTheme {
+                HomeRoute(onNavigateToShiftTypes = {}, viewModel = vm)
+            }
+        }
+        composeRule.waitForIdle()
+
+        val restingFabBounds = composeRule.onNodeWithTag("enter_stamp_btn").getUnclippedBoundsInRoot()
+
+        // Assign a shift via day detail sheet to trigger the undo snackbar
+        composeRule.onNodeWithTag("day_2026-11-16").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("detail_chip_DAY").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+
+        // Snackbar is shown and Stamp FAB remains visible above it
+        composeRule.onNodeWithTag("dismissible_snackbar").assertIsDisplayed()
+        composeRule.onNodeWithTag("enter_stamp_btn").assertIsDisplayed()
+        val liftedFabBounds = composeRule.onNodeWithTag("enter_stamp_btn").getUnclippedBoundsInRoot()
+        val snackbarBounds = composeRule.onNodeWithTag("dismissible_snackbar").getUnclippedBoundsInRoot()
+        assertThat(liftedFabBounds.top.value).isLessThan(restingFabBounds.top.value)
+        assertThat(liftedFabBounds.bottom.value).isAtMost(snackbarBounds.top.value)
+
+        // Swiping the snackbar dismisses it and returns the FAB to its resting position
+        composeRule.onNodeWithTag("dismissible_snackbar").performTouchInput { swipeRight() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("dismissible_snackbar").assertDoesNotExist()
+        val restoredFabBounds = composeRule.onNodeWithTag("enter_stamp_btn").getUnclippedBoundsInRoot()
+        assertThat(restoredFabBounds.top.value).isWithin(1f).of(restingFabBounds.top.value)
     }
 }

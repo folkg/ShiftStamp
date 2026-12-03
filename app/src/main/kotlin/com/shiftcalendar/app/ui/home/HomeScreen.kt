@@ -2,6 +2,9 @@ package com.shiftcalendar.app.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EditCalendar
@@ -22,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -32,17 +35,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kizitonwose.calendar.compose.rememberCalendarState
 import com.kizitonwose.calendar.core.OutDateStyle
+import com.shiftcalendar.app.ui.components.DismissibleSnackbarHost
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -77,6 +86,8 @@ fun HomeScreen(
     onRequestCalendarPermission: (() -> Unit)? = null,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    var snackbarHeightPx by remember { mutableIntStateOf(0) }
+    val isSnackbarVisible = snackbarHostState.currentSnackbarData != null
     val firstDayOfWeek = remember(uiState.weekStart) { resolveFirstDayOfWeek(uiState.weekStart) }
     val initialMonth = remember { uiState.visibleMonth }
     val startMonth = remember(initialMonth) { initialMonth.minusYears(MONTH_RANGE_YEARS) }
@@ -124,6 +135,8 @@ fun HomeScreen(
             floatingActionButton = {
                 StampFloatingActionButton(
                     uiState = uiState,
+                    isSnackbarVisible = isSnackbarVisible,
+                    snackbarHeightPx = snackbarHeightPx,
                     onClick = { onAction(HomeAction.EnterStampMode) },
                 )
             },
@@ -189,13 +202,18 @@ fun HomeScreen(
             }
         }
 
-        SnackbarHost(
+        DismissibleSnackbarHost(
             hostState = snackbarHostState,
             modifier =
                 Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 4.dp)
+                    .onSizeChanged { size ->
+                        if (size.height > 0) {
+                            snackbarHeightPx = size.height
+                        }
+                    },
         )
 
         val detailDate = uiState.selectedDayDetailDate
@@ -260,15 +278,40 @@ private fun HomeScreenEffects(
 @Composable
 private fun StampFloatingActionButton(
     uiState: HomeUiState,
+    isSnackbarVisible: Boolean,
+    snackbarHeightPx: Int,
     onClick: () -> Unit,
 ) {
     val visible =
         uiState.entryMode == HomeEntryMode.View &&
             uiState.shiftTypes.isNotEmpty() &&
-            !uiState.isReadOnlyCalendar &&
-            uiState.snackbar == null
+            !uiState.isReadOnlyCalendar
+    val density = LocalDensity.current
+    val targetLift =
+        if (isSnackbarVisible) {
+            val snackbarHeightDp =
+                if (snackbarHeightPx > 0) {
+                    with(density) { snackbarHeightPx.toDp() }
+                } else {
+                    DEFAULT_SNACKBAR_HEIGHT_DP.dp
+                }
+            (snackbarHeightDp - FAB_RESTING_BOTTOM_MARGIN_DP.dp).coerceAtLeast(0.dp)
+        } else {
+            0.dp
+        }
+    val fabLift by
+        animateDpAsState(
+            targetValue = targetLift,
+            animationSpec =
+                spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            label = "stamp_fab_snackbar_lift",
+        )
     AnimatedVisibility(
         visible = visible,
+        modifier = Modifier.offset { IntOffset(x = 0, y = -fabLift.roundToPx()) },
         enter =
             fadeIn(animationSpec = tween(FAB_ENTER_ANIM_MS)) +
                 scaleIn(
@@ -419,3 +462,5 @@ private const val MONTH_RANGE_YEARS = 5L
 private const val FAB_ENTER_ANIM_MS = 180
 private const val FAB_EXIT_ANIM_MS = 120
 private const val FAB_ANIM_SCALE = 0.85f
+private const val FAB_RESTING_BOTTOM_MARGIN_DP = 16
+private const val DEFAULT_SNACKBAR_HEIGHT_DP = 72
