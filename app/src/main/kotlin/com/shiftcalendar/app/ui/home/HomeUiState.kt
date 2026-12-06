@@ -47,6 +47,14 @@ sealed interface HomeEntryMode {
 }
 
 @Immutable
+data class DayCellCornerFlags(
+    val isTopStart: Boolean = false,
+    val isTopEnd: Boolean = false,
+    val isBottomStart: Boolean = false,
+    val isBottomEnd: Boolean = false,
+)
+
+@Immutable
 sealed interface DayCellModeState {
     @Immutable
     data object Normal : DayCellModeState

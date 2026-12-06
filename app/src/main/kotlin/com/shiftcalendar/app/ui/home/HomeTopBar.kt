@@ -36,7 +36,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -69,53 +68,16 @@ fun HomeTopBar(
     modifier: Modifier = Modifier,
     displayedMonth: YearMonth = uiState.visibleMonth,
 ) {
-    val topBarColors =
-        TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = Color.Transparent,
-        )
-    when (uiState.entryMode) {
-        HomeEntryMode.View -> {
-            ViewModeTopBar(
-                displayedMonth = displayedMonth,
-                today = uiState.today,
-                isReadOnlyCalendar = uiState.isReadOnlyCalendar,
-                onAction = onAction,
-                onNavigateToShiftTypes = onNavigateToShiftTypes,
-                onNavigateToSettings = onNavigateToSettings,
-                modifier = modifier,
-            )
-        }
-
-        is HomeEntryMode.Stamp -> {
-            TopAppBar(
-                modifier = modifier,
-                title = { Text(text = "Stamp Mode") },
-                colors = topBarColors,
-            )
-        }
-
-        is HomeEntryMode.MultiSelect -> {
-            TopAppBar(
-                modifier = modifier,
-                title = { Text(text = "Select Days") },
-                colors = topBarColors,
-            )
-        }
-
-        is HomeEntryMode.CopyPreview -> {
-            TopAppBar(
-                modifier = modifier,
-                title = { Text(text = "Copy previous month") },
-                colors = topBarColors,
-                actions = {
-                    TextButton(onClick = { onAction(HomeAction.ExitEntryMode) }) {
-                        Text(text = "Cancel")
-                    }
-                },
-            )
-        }
-    }
+    ViewModeTopBar(
+        displayedMonth = displayedMonth,
+        today = uiState.today,
+        isReadOnlyCalendar = uiState.isReadOnlyCalendar,
+        showOverflowMenu = uiState.entryMode == HomeEntryMode.View,
+        onAction = onAction,
+        onNavigateToShiftTypes = onNavigateToShiftTypes,
+        onNavigateToSettings = onNavigateToSettings,
+        modifier = modifier,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -124,6 +86,7 @@ private fun ViewModeTopBar(
     displayedMonth: YearMonth,
     today: LocalDate,
     isReadOnlyCalendar: Boolean,
+    showOverflowMenu: Boolean,
     onAction: (HomeAction) -> Unit,
     onNavigateToShiftTypes: () -> Unit,
     onNavigateToSettings: (() -> Unit)?,
@@ -201,46 +164,59 @@ private fun ViewModeTopBar(
                     DynamicTodayIcon(dayOfMonth = today.dayOfMonth)
                 }
             }
-            IconButton(
-                onClick = { menuExpanded = true },
-                modifier = Modifier.testTag("home_overflow_btn"),
+            AnimatedVisibility(
+                visible = showOverflowMenu,
+                enter = fadeIn(animationSpec = tween(TODAY_BTN_ANIM_MS)),
+                exit = fadeOut(animationSpec = tween(EXIT_ANIM_DURATION_MS)),
+                label = "overflow_btn_anim",
             ) {
-                Icon(imageVector = Icons.Filled.MoreVert, contentDescription = "More options")
-            }
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-            ) {
-                if (!isReadOnlyCalendar) {
-                    DropdownMenuItem(
-                        text = { Text(text = "Shift Types") },
-                        leadingIcon = { Icon(imageVector = Icons.Outlined.Style, contentDescription = null) },
-                        onClick = {
-                            menuExpanded = false
-                            onNavigateToShiftTypes()
-                        },
-                        modifier = Modifier.testTag("menu_shift_types"),
-                    )
-                    DropdownMenuItem(
-                        text = { Text(text = "Copy previous month") },
-                        leadingIcon = { Icon(imageVector = Icons.Outlined.ContentCopy, contentDescription = null) },
-                        onClick = {
-                            menuExpanded = false
-                            onAction(HomeAction.OpenCopyPreviousMonth)
-                        },
-                        modifier = Modifier.testTag("menu_copy_month"),
-                    )
-                }
-                if (onNavigateToSettings != null) {
-                    DropdownMenuItem(
-                        text = { Text(text = "Settings") },
-                        leadingIcon = { Icon(imageVector = Icons.Outlined.Settings, contentDescription = null) },
-                        onClick = {
-                            menuExpanded = false
-                            onNavigateToSettings()
-                        },
-                        modifier = Modifier.testTag("menu_settings"),
-                    )
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.testTag("home_overflow_btn"),
+                    ) {
+                        Icon(imageVector = Icons.Filled.MoreVert, contentDescription = "More options")
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        if (!isReadOnlyCalendar) {
+                            DropdownMenuItem(
+                                text = { Text(text = "Shift Types") },
+                                leadingIcon = { Icon(imageVector = Icons.Outlined.Style, contentDescription = null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onNavigateToShiftTypes()
+                                },
+                                modifier = Modifier.testTag("menu_shift_types"),
+                            )
+                            DropdownMenuItem(
+                                text = { Text(text = "Copy previous month") },
+                                leadingIcon = {
+                                    Icon(imageVector = Icons.Outlined.ContentCopy, contentDescription = null)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onAction(HomeAction.OpenCopyPreviousMonth)
+                                },
+                                modifier = Modifier.testTag("menu_copy_month"),
+                            )
+                        }
+                        if (onNavigateToSettings != null) {
+                            DropdownMenuItem(
+                                text = { Text(text = "Settings") },
+                                leadingIcon = {
+                                    Icon(imageVector = Icons.Outlined.Settings, contentDescription = null)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onNavigateToSettings()
+                                },
+                                modifier = Modifier.testTag("menu_settings"),
+                            )
+                        }
+                    }
                 }
             }
         },

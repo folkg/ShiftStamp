@@ -26,8 +26,31 @@ internal class HomeStampSession(
 ) {
     private val undoStack = mutableListOf<StampUndoEntry>()
 
-    fun clear() {
+    fun exitMode(): BulkUndoEntry? {
+        val entry =
+            if (mutableUiState.value.entryMode is HomeEntryMode.Stamp) {
+                consumeBulkUndo()
+            } else {
+                undoStack.clear()
+                null
+            }
+        mutableUiState.update { current -> current.copy(entryMode = HomeEntryMode.View) }
+        return entry
+    }
+
+    private fun consumeBulkUndo(): BulkUndoEntry? {
+        if (undoStack.isEmpty()) return null
+        val earliestPreviousByDate = linkedMapOf<LocalDate, ShiftAssignment?>()
+        undoStack.forEach { entry ->
+            if (!earliestPreviousByDate.containsKey(entry.date)) {
+                earliestPreviousByDate[entry.date] = entry.previous
+            }
+        }
         undoStack.clear()
+        val affectedDates = earliestPreviousByDate.keys.toSet()
+        val previousAssignments =
+            earliestPreviousByDate.mapNotNull { (date, prev) -> prev?.let { date to it } }.toMap()
+        return BulkUndoEntry(affectedDates = affectedDates, previousAssignments = previousAssignments)
     }
 
     fun handle(action: StampAction) {

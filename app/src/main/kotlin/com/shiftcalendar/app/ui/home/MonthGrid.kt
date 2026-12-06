@@ -21,6 +21,8 @@ import com.kizitonwose.calendar.compose.CalendarLayoutInfo
 import com.kizitonwose.calendar.compose.CalendarState
 import com.kizitonwose.calendar.compose.ContentHeightMode
 import com.kizitonwose.calendar.compose.HorizontalCalendar
+import com.kizitonwose.calendar.core.CalendarDay
+import com.kizitonwose.calendar.core.DayPosition
 import com.kizitonwose.calendar.core.daysOfWeek
 import com.shiftcalendar.core.domain.model.ShiftType
 import com.shiftcalendar.core.domain.model.ShiftTypeId
@@ -87,6 +89,7 @@ fun MonthGrid(
                             copyEntry = copyEntriesByDate[day.date],
                             shiftTypesById = data.shiftTypesById,
                         )
+                    val cornerFlags = resolveCellCornerFlags(day = day, firstDayOfWeek = firstDayOfWeek)
                     DayCell(
                         day = day,
                         isToday = day.date == data.today,
@@ -96,6 +99,7 @@ fun MonthGrid(
                         shiftType = shiftType,
                         overlayEvents = events,
                         cellModeState = modeState,
+                        cornerFlags = cornerFlags,
                         onTap = { date -> onAction(HomeAction.DayTapped(date)) },
                         onLongPress =
                             if (data.isReadOnly) {
@@ -181,6 +185,43 @@ private fun resolveCellModeState(
         }
     }
 
+internal fun resolveCellCornerFlags(
+    day: CalendarDay,
+    firstDayOfWeek: DayOfWeek,
+): DayCellCornerFlags {
+    val offsetInWeek = (day.date.dayOfWeek.value - firstDayOfWeek.value + DAYS_PER_WEEK) % DAYS_PER_WEEK
+    val isFirstCol = offsetInWeek == 0
+    val isLastCol = offsetInWeek == LAST_WEEK_COL_INDEX
+    val isFirstRow =
+        when (day.position) {
+            DayPosition.InDate -> true
+            DayPosition.OutDate -> false
+            DayPosition.MonthDate -> day.date.dayOfMonth - offsetInWeek <= 1
+        }
+    val isLastRow =
+        when (day.position) {
+            DayPosition.InDate -> {
+                false
+            }
+
+            DayPosition.OutDate -> {
+                true
+            }
+
+            DayPosition.MonthDate -> {
+                day.date.dayOfMonth + (LAST_WEEK_COL_INDEX - offsetInWeek) >= day.date.lengthOfMonth()
+            }
+        }
+    return DayCellCornerFlags(
+        isTopStart = isFirstRow && isFirstCol,
+        isTopEnd = isFirstRow && isLastCol,
+        isBottomStart = isLastRow && isFirstCol,
+        isBottomEnd = isLastRow && isLastCol,
+    )
+}
+
 private const val GRID_CARD_CORNER_DP = 16
 private const val GRID_CARD_BORDER_WIDTH_DP = 0.5f
 private const val GRID_CARD_BORDER_ALPHA = 0.8f
+private const val DAYS_PER_WEEK = 7
+private const val LAST_WEEK_COL_INDEX = 6

@@ -69,6 +69,7 @@ fun DayCell(
     onTap: (LocalDate) -> Unit,
     onLongPress: ((LocalDate) -> Unit)?,
     modifier: Modifier = Modifier,
+    cornerFlags: DayCellCornerFlags = DayCellCornerFlags(),
 ) {
     val isInMonth = day.position == DayPosition.MonthDate
     val description = buildCellContentDescription(day.date, assignment, shiftType, overlayEvents.size)
@@ -110,13 +111,21 @@ fun DayCell(
                             strokeWidth = strokePx,
                         )
                     }
-                }.cellModeOverlay(cellModeState)
-                .combinedClickable(
+                }.combinedClickable(
                     onClick = { onTap(day.date) },
                     onLongClick = onLongPress?.let { handler -> { handler(day.date) } },
                 ).testTag("day_${day.date}")
                 .semantics { contentDescription = description },
     ) {
+        if (cellModeState != DayCellModeState.Normal) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(HIGHLIGHT_INSET_DP.dp)
+                        .cellModeOverlay(cellModeState = cellModeState, cornerFlags = cornerFlags),
+            )
+        }
         Column(
             modifier =
                 Modifier
@@ -147,8 +156,17 @@ fun DayCell(
 }
 
 @Composable
-private fun Modifier.cellModeOverlay(cellModeState: DayCellModeState): Modifier {
-    val highlightShape = RoundedCornerShape(HIGHLIGHT_CORNER_DP.dp)
+private fun Modifier.cellModeOverlay(
+    cellModeState: DayCellModeState,
+    cornerFlags: DayCellCornerFlags,
+): Modifier {
+    val highlightShape =
+        RoundedCornerShape(
+            topStart = (if (cornerFlags.isTopStart) OUTER_HIGHLIGHT_CORNER_DP else HIGHLIGHT_CORNER_DP).dp,
+            topEnd = (if (cornerFlags.isTopEnd) OUTER_HIGHLIGHT_CORNER_DP else HIGHLIGHT_CORNER_DP).dp,
+            bottomStart = (if (cornerFlags.isBottomStart) OUTER_HIGHLIGHT_CORNER_DP else HIGHLIGHT_CORNER_DP).dp,
+            bottomEnd = (if (cornerFlags.isBottomEnd) OUTER_HIGHLIGHT_CORNER_DP else HIGHLIGHT_CORNER_DP).dp,
+        )
     return when (cellModeState) {
         DayCellModeState.Normal -> {
             this
@@ -406,6 +424,8 @@ private fun buildCellContentDescription(
 }
 
 private const val HIGHLIGHT_CORNER_DP = 8
+private const val OUTER_HIGHLIGHT_CORNER_DP = 14
+private const val HIGHLIGHT_INSET_DP = 2
 private const val TILE_CORNER_DP = 9
 private const val HAIRLINE_WIDTH_DP = 0.5f
 private const val COPY_BORDER_WIDTH_DP = 1.5f

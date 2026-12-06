@@ -10,6 +10,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -132,14 +135,6 @@ fun HomeScreen(
                     displayedMonth = displayedMonth,
                 )
             },
-            floatingActionButton = {
-                StampFloatingActionButton(
-                    uiState = uiState,
-                    isSnackbarVisible = isSnackbarVisible,
-                    snackbarHeightPx = snackbarHeightPx,
-                    onClick = { onAction(HomeAction.EnterStampMode) },
-                )
-            },
             bottomBar = {
                 HomeBottomBar(entryMode = uiState.entryMode, uiState = uiState, onAction = onAction)
             },
@@ -172,12 +167,10 @@ fun HomeScreen(
                     }
                 MonthlyShiftSummaryStrip(counts = monthlyCounts)
 
-                uiState.upcomingShift?.let { upcoming ->
-                    NextUpcomingBanner(
-                        upcoming = upcoming,
-                        onClick = { onAction(HomeAction.JumpToUpcoming) },
-                    )
-                }
+                NextUpcomingBanner(
+                    upcoming = uiState.upcomingShift,
+                    onClick = { onAction(HomeAction.JumpToUpcoming) },
+                )
 
                 MonthGrid(
                     data =
@@ -201,6 +194,18 @@ fun HomeScreen(
                 )
             }
         }
+
+        StampFloatingActionButton(
+            uiState = uiState,
+            isSnackbarVisible = isSnackbarVisible,
+            snackbarHeightPx = snackbarHeightPx,
+            onClick = { onAction(HomeAction.EnterStampMode) },
+            modifier =
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = FAB_RESTING_END_MARGIN_DP.dp, bottom = FAB_RESTING_BOTTOM_MARGIN_DP.dp),
+        )
 
         DismissibleSnackbarHost(
             hostState = snackbarHostState,
@@ -281,6 +286,7 @@ private fun StampFloatingActionButton(
     isSnackbarVisible: Boolean,
     snackbarHeightPx: Int,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val visible =
         uiState.entryMode == HomeEntryMode.View &&
@@ -311,7 +317,7 @@ private fun StampFloatingActionButton(
         )
     AnimatedVisibility(
         visible = visible,
-        modifier = Modifier.offset { IntOffset(x = 0, y = -fabLift.roundToPx()) },
+        modifier = modifier.offset { IntOffset(x = 0, y = -fabLift.roundToPx()) },
         enter =
             fadeIn(animationSpec = tween(FAB_ENTER_ANIM_MS)) +
                 scaleIn(
@@ -341,34 +347,60 @@ private fun HomeBottomBar(
     uiState: HomeUiState,
     onAction: (HomeAction) -> Unit,
 ) {
-    when (entryMode) {
-        HomeEntryMode.View -> {
-            Unit
-        }
+    var lastActiveMode by remember { mutableStateOf<HomeEntryMode?>(null) }
+    if (entryMode != HomeEntryMode.View) {
+        lastActiveMode = entryMode
+    }
 
-        is HomeEntryMode.Stamp -> {
-            StampModeBar(
-                mode = entryMode,
-                shiftTypes = uiState.shiftTypes,
-                hasShiftOnCursor = uiState.assignments.containsKey(entryMode.cursorDate),
-                onAction = onAction,
-            )
-        }
+    AnimatedVisibility(
+        visible = entryMode != HomeEntryMode.View,
+        enter =
+            slideInVertically(
+                animationSpec =
+                    spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                initialOffsetY = { fullHeight -> fullHeight },
+            ) + fadeIn(animationSpec = tween(BOTTOM_BAR_FADE_IN_MS)),
+        exit =
+            slideOutVertically(
+                animationSpec = tween(BOTTOM_BAR_EXIT_MS),
+                targetOffsetY = { fullHeight -> fullHeight },
+            ) + fadeOut(animationSpec = tween(BOTTOM_BAR_EXIT_MS)),
+        label = "home_bottom_bar_visibility",
+    ) {
+        when (val activeMode = if (entryMode != HomeEntryMode.View) entryMode else lastActiveMode) {
+            is HomeEntryMode.Stamp -> {
+                StampModeBar(
+                    mode = activeMode,
+                    shiftTypes = uiState.shiftTypes,
+                    hasShiftOnCursor = uiState.assignments.containsKey(activeMode.cursorDate),
+                    onAction = onAction,
+                )
+            }
 
-        is HomeEntryMode.MultiSelect -> {
-            MultiSelectBar(
-                mode = entryMode,
-                shiftTypes = uiState.shiftTypes,
-                hasRemovableShifts = entryMode.selectedDates.any { date -> uiState.assignments.containsKey(date) },
-                onAction = onAction,
-            )
-        }
+            is HomeEntryMode.MultiSelect -> {
+                MultiSelectBar(
+                    mode = activeMode,
+                    shiftTypes = uiState.shiftTypes,
+                    hasRemovableShifts = activeMode.selectedDates.any { date -> uiState.assignments.containsKey(date) },
+                    onAction = onAction,
+                )
+            }
 
-        is HomeEntryMode.CopyPreview -> {
-            CopyPreviousMonthBar(
-                mode = entryMode,
-                onAction = onAction,
-            )
+            is HomeEntryMode.CopyPreview -> {
+                CopyPreviousMonthBar(
+                    mode = activeMode,
+                    onAction = onAction,
+                )
+            }
+
+            HomeEntryMode.View,
+            null,
+            -> {
+                Unit
+            }
         }
     }
 }
@@ -462,5 +494,8 @@ private const val MONTH_RANGE_YEARS = 5L
 private const val FAB_ENTER_ANIM_MS = 180
 private const val FAB_EXIT_ANIM_MS = 120
 private const val FAB_ANIM_SCALE = 0.85f
+private const val FAB_RESTING_END_MARGIN_DP = 16
 private const val FAB_RESTING_BOTTOM_MARGIN_DP = 16
 private const val DEFAULT_SNACKBAR_HEIGHT_DP = 72
+private const val BOTTOM_BAR_FADE_IN_MS = 160
+private const val BOTTOM_BAR_EXIT_MS = 150

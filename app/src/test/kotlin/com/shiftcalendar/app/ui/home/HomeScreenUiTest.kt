@@ -17,6 +17,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import com.google.common.truth.Truth.assertThat
+import com.kizitonwose.calendar.core.CalendarDay
+import com.kizitonwose.calendar.core.DayPosition
 import com.shiftcalendar.app.ui.theme.ShiftCalendarTheme
 import com.shiftcalendar.core.domain.fake.FakeCalendarSource
 import com.shiftcalendar.core.domain.fake.FakeExternalEventSource
@@ -45,6 +47,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Clock
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -477,5 +480,64 @@ class HomeScreenUiTest {
         composeRule.onNodeWithTag("dismissible_snackbar").assertDoesNotExist()
         val restoredFabBounds = composeRule.onNodeWithTag("enter_stamp_btn").getUnclippedBoundsInRoot()
         assertThat(restoredFabBounds.top.value).isWithin(1f).of(restingFabBounds.top.value)
+    }
+
+    @Test
+    fun `month title stays visible in Stamp Mode and Done offers Undo snackbar for session`() {
+        val (vm, store) = createViewModel()
+        composeRule.setContent {
+            ShiftCalendarTheme {
+                HomeRoute(onNavigateToShiftTypes = {}, viewModel = vm)
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("enter_stamp_btn").performClick()
+        composeRule.waitForIdle()
+
+        // Month title remains visible instead of being replaced by "Stamp Mode"
+        composeRule.onNodeWithTag("month_title").assertIsDisplayed()
+        composeRule.onNodeWithText("Stamp Mode").assertDoesNotExist()
+
+        // Stamp Nov 15 and Nov 16, then tap Done
+        composeRule.onNodeWithTag("stamp_btn_DAY").performClick()
+        composeRule.onNodeWithTag("stamp_btn_N").performClick()
+        composeRule.waitForIdle()
+        assertThat(store.snapshot(calendarId)).hasSize(2)
+
+        composeRule.onNodeWithTag("stamp_done_btn").performClick()
+        composeRule.waitForIdle()
+
+        // Undo snackbar appears for the completed stamp session and reverts both shifts
+        composeRule.onNodeWithText("Updated 2 shifts").assertIsDisplayed()
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.waitForIdle()
+        assertThat(store.snapshot(calendarId)).isEmpty()
+    }
+
+    @Test
+    fun `resolveCellCornerFlags identifies all four outer corners of a month grid`() {
+        // December 2026 with Sunday start:
+        // Row 0: Nov 29 (InDate, Sun) .. Dec 5 (MonthDate, Sat)
+        // Last row: Dec 27 (MonthDate, Sun) .. Dec 31 (MonthDate, Thu), Jan 1-2 (OutDate, Fri-Sat)
+        assertThat(
+            resolveCellCornerFlags(CalendarDay(LocalDate.of(2026, 11, 29), DayPosition.InDate), DayOfWeek.SUNDAY),
+        ).isEqualTo(DayCellCornerFlags(isTopStart = true))
+
+        assertThat(
+            resolveCellCornerFlags(CalendarDay(LocalDate.of(2026, 12, 5), DayPosition.MonthDate), DayOfWeek.SUNDAY),
+        ).isEqualTo(DayCellCornerFlags(isTopEnd = true))
+
+        assertThat(
+            resolveCellCornerFlags(CalendarDay(LocalDate.of(2026, 12, 27), DayPosition.MonthDate), DayOfWeek.SUNDAY),
+        ).isEqualTo(DayCellCornerFlags(isBottomStart = true))
+
+        assertThat(
+            resolveCellCornerFlags(CalendarDay(LocalDate.of(2027, 1, 2), DayPosition.OutDate), DayOfWeek.SUNDAY),
+        ).isEqualTo(DayCellCornerFlags(isBottomEnd = true))
+
+        assertThat(
+            resolveCellCornerFlags(CalendarDay(LocalDate.of(2026, 12, 15), DayPosition.MonthDate), DayOfWeek.SUNDAY),
+        ).isEqualTo(DayCellCornerFlags())
     }
 }

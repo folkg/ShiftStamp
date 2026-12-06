@@ -120,8 +120,7 @@ class HomeViewModel
                 }
 
                 HomeAction.ExitEntryMode -> {
-                    stampSession.clear()
-                    mutableUiState.update { current -> current.copy(entryMode = HomeEntryMode.View) }
+                    stampSession.exitMode()?.let(bulkSession::recordStampSessionUndo)
                 }
 
                 is StampAction -> {

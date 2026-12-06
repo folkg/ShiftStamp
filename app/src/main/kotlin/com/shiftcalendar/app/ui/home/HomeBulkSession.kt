@@ -42,6 +42,13 @@ internal class HomeBulkSession(
         lastBulkUndo = BulkUndoEntry(setOf(date), mapOf(date to previous))
     }
 
+    fun recordStampSessionUndo(entry: BulkUndoEntry) {
+        lastBulkUndo = entry
+        val count = entry.affectedDates.size
+        val label = if (count == 1) "Updated 1 shift" else "Updated $count shifts"
+        onShowSnackbar(label, true)
+    }
+
     fun handleMultiSelect(action: MultiSelectAction) {
         val state = mutableUiState.value
         if (state.isReadOnlyCalendar) return
