@@ -227,6 +227,15 @@ class HomeViewModel
                     transientWriteError ?: HomeErrorBanner.None
                 }
             mutableUiState.update { current ->
+                val optimisticUpcoming =
+                    HomeUiMapper.resolveOptimisticUpcoming(
+                        currentUpcoming = current.upcomingShift,
+                        mergedAssignments = mergedAssignments,
+                        pending = pending,
+                        typesMap = projection.shiftTypesById,
+                        clock = clock,
+                        zoneId = zoneId,
+                    )
                 current.copy(
                     today = today,
                     weekStart = projection.settings.weekStart,
@@ -235,6 +244,7 @@ class HomeViewModel
                     shiftTypesById = projection.shiftTypesById,
                     assignments = mergedAssignments,
                     overlayEventsByDate = projection.overlayEventsByDate,
+                    upcomingShift = optimisticUpcoming,
                     errorBanner = effectiveError,
                 )
             }

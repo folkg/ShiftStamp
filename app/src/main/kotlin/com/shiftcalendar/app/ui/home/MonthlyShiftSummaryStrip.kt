@@ -1,9 +1,6 @@
 package com.shiftcalendar.app.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shiftcalendar.app.ui.theme.ShiftMotion
 import com.shiftcalendar.core.domain.model.ArgbColor
 import com.shiftcalendar.core.domain.model.ShiftAssignment
 import com.shiftcalendar.core.domain.model.ShiftType
@@ -63,22 +61,14 @@ fun MonthlyShiftSummaryStrip(
         modifier = modifier,
         enter =
             expandVertically(
-                animationSpec =
-                    spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
+                animationSpec = ShiftMotion.enterSizeSpec(),
                 expandFrom = Alignment.Top,
-            ) + fadeIn(animationSpec = tween(STRIP_FADE_IN_MS)),
+            ) + fadeIn(animationSpec = ShiftMotion.enterFloatSpec()),
         exit =
             shrinkVertically(
-                animationSpec =
-                    spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
+                animationSpec = ShiftMotion.exitSizeSpec(),
                 shrinkTowards = Alignment.Top,
-            ) + fadeOut(animationSpec = tween(STRIP_FADE_OUT_MS)),
+            ) + fadeOut(animationSpec = ShiftMotion.exitFloatSpec()),
         label = "monthly_shift_summary_visibility",
     ) {
         val displayCounts = if (counts.isNotEmpty()) counts else lastNonEmptyCounts
@@ -104,8 +94,11 @@ fun MonthlyShiftSummaryStrip(
                     horizontalArrangement = Arrangement.spacedBy(BADGE_LABEL_SPACING_DP.dp),
                     modifier =
                         Modifier
-                            .animateItem()
-                            .semantics(mergeDescendants = true) {}
+                            .animateItem(
+                                fadeInSpec = ShiftMotion.enterFloatSpec(),
+                                fadeOutSpec = ShiftMotion.exitFloatSpec(),
+                                placementSpec = ShiftMotion.moveOffsetSpec(),
+                            ).semantics(mergeDescendants = true) {}
                             .testTag("month_count_${item.typeId.value}"),
                 ) {
                     Box(
@@ -195,5 +188,3 @@ private const val COUNT_TEXT_SP = 11
 private const val DARK_COUNT_TEXT_ARGB = 0xFF111318
 private const val FALLBACK_COLOR_ARGB = 0xFF78909C.toInt()
 private const val FALLBACK_SHIFT_NAME = "Shift"
-private const val STRIP_FADE_IN_MS = 200
-private const val STRIP_FADE_OUT_MS = 140

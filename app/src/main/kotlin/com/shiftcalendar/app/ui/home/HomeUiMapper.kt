@@ -11,13 +11,16 @@ import com.shiftcalendar.core.domain.model.ShortCode
 import com.shiftcalendar.core.domain.model.StoreError
 import com.shiftcalendar.core.domain.model.StoreResult
 import com.shiftcalendar.core.domain.model.UserSettings
+import com.shiftcalendar.core.domain.time.ScheduleCalculator
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
+import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 
 internal data class PipelineProjection(
     val settings: UserSettings,
@@ -74,6 +77,31 @@ internal object HomeUiMapper {
             schedule = assignment.schedule,
             relativeSummary = formatUpcomingSummary(assignment, today),
         )
+    }
+
+    fun resolveOptimisticUpcoming(
+        currentUpcoming: UpcomingShiftUi?,
+        mergedAssignments: Map<LocalDate, ShiftAssignment>,
+        pending: Map<LocalDate, PendingShiftMutation>,
+        typesMap: ImmutableMap<ShiftTypeId, ShiftType>,
+        clock: Clock,
+        zoneId: ZoneId,
+    ): UpcomingShiftUi? {
+        if (pending.isEmpty()) return currentUpcoming
+        val now = clock.instant()
+        val today = LocalDate.now(clock)
+        val windowCandidate =
+            mergedAssignments.values
+                .filter { assignment -> ScheduleCalculator.isUpcoming(assignment, now, zoneId) }
+                .minByOrNull { assignment -> ScheduleCalculator.effectiveStartInstant(assignment, zoneId) }
+                ?.let { assignment -> toUpcomingUi(assignment, typesMap, today) }
+        val currentStillValid = currentUpcoming?.takeIf { upcoming -> upcoming.date !in pending }
+        return when {
+            windowCandidate == null -> currentStillValid
+            currentStillValid == null -> windowCandidate
+            windowCandidate.date <= currentStillValid.date -> windowCandidate
+            else -> currentStillValid
+        }
     }
 
     fun resolveErrorBanner(

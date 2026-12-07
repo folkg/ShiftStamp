@@ -1,9 +1,6 @@
 package com.shiftcalendar.app.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.shiftcalendar.app.ui.theme.ShiftMotion
 
 @Composable
 fun NextUpcomingBanner(
@@ -54,22 +52,14 @@ fun NextUpcomingBanner(
         modifier = modifier,
         enter =
             expandVertically(
-                animationSpec =
-                    spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
+                animationSpec = ShiftMotion.enterSizeSpec(),
                 expandFrom = Alignment.Top,
-            ) + fadeIn(animationSpec = tween(BANNER_FADE_IN_MS)),
+            ) + fadeIn(animationSpec = ShiftMotion.enterFloatSpec()),
         exit =
             shrinkVertically(
-                animationSpec =
-                    spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
+                animationSpec = ShiftMotion.exitSizeSpec(),
                 shrinkTowards = Alignment.Top,
-            ) + fadeOut(animationSpec = tween(BANNER_FADE_OUT_MS)),
+            ) + fadeOut(animationSpec = ShiftMotion.exitFloatSpec()),
         label = "upcoming_shift_banner_visibility",
     ) {
         val displayUpcoming = upcoming ?: lastUpcoming ?: return@AnimatedVisibility
@@ -130,5 +120,3 @@ fun NextUpcomingBanner(
 private const val BANNER_PILL_PERCENT = 50
 private const val BANNER_BORDER_WIDTH_DP = 0.5f
 private const val BANNER_BORDER_ALPHA = 0.6f
-private const val BANNER_FADE_IN_MS = 200
-private const val BANNER_FADE_OUT_MS = 140

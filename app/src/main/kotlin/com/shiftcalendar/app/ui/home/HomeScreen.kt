@@ -2,10 +2,7 @@ package com.shiftcalendar.app.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -55,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kizitonwose.calendar.compose.rememberCalendarState
 import com.kizitonwose.calendar.core.OutDateStyle
 import com.shiftcalendar.app.ui.components.DismissibleSnackbarHost
+import com.shiftcalendar.app.ui.theme.ShiftMotion
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -308,26 +306,22 @@ private fun StampFloatingActionButton(
     val fabLift by
         animateDpAsState(
             targetValue = targetLift,
-            animationSpec =
-                spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
+            animationSpec = ShiftMotion.moveDpSpec(),
             label = "stamp_fab_snackbar_lift",
         )
     AnimatedVisibility(
         visible = visible,
         modifier = modifier.offset { IntOffset(x = 0, y = -fabLift.roundToPx()) },
         enter =
-            fadeIn(animationSpec = tween(FAB_ENTER_ANIM_MS)) +
+            fadeIn(animationSpec = ShiftMotion.enterFloatSpec()) +
                 scaleIn(
-                    animationSpec = tween(FAB_ENTER_ANIM_MS),
+                    animationSpec = ShiftMotion.enterFloatSpec(),
                     initialScale = FAB_ANIM_SCALE,
                 ),
         exit =
-            fadeOut(animationSpec = tween(FAB_EXIT_ANIM_MS)) +
+            fadeOut(animationSpec = ShiftMotion.exitFloatSpec()) +
                 scaleOut(
-                    animationSpec = tween(FAB_EXIT_ANIM_MS),
+                    animationSpec = ShiftMotion.exitFloatSpec(),
                     targetScale = FAB_ANIM_SCALE,
                 ),
         label = "stamp_fab_visibility",
@@ -356,18 +350,14 @@ private fun HomeBottomBar(
         visible = entryMode != HomeEntryMode.View,
         enter =
             slideInVertically(
-                animationSpec =
-                    spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
+                animationSpec = ShiftMotion.enterOffsetSpec(),
                 initialOffsetY = { fullHeight -> fullHeight },
-            ) + fadeIn(animationSpec = tween(BOTTOM_BAR_FADE_IN_MS)),
+            ) + fadeIn(animationSpec = ShiftMotion.enterFloatSpec()),
         exit =
             slideOutVertically(
-                animationSpec = tween(BOTTOM_BAR_EXIT_MS),
+                animationSpec = ShiftMotion.exitOffsetSpec(),
                 targetOffsetY = { fullHeight -> fullHeight },
-            ) + fadeOut(animationSpec = tween(BOTTOM_BAR_EXIT_MS)),
+            ) + fadeOut(animationSpec = ShiftMotion.exitFloatSpec()),
         label = "home_bottom_bar_visibility",
     ) {
         when (val activeMode = if (entryMode != HomeEntryMode.View) entryMode else lastActiveMode) {
@@ -491,11 +481,7 @@ private fun BannerSurface(
 }
 
 private const val MONTH_RANGE_YEARS = 5L
-private const val FAB_ENTER_ANIM_MS = 180
-private const val FAB_EXIT_ANIM_MS = 120
 private const val FAB_ANIM_SCALE = 0.85f
 private const val FAB_RESTING_END_MARGIN_DP = 16
 private const val FAB_RESTING_BOTTOM_MARGIN_DP = 16
 private const val DEFAULT_SNACKBAR_HEIGHT_DP = 72
-private const val BOTTOM_BAR_FADE_IN_MS = 160
-private const val BOTTOM_BAR_EXIT_MS = 150

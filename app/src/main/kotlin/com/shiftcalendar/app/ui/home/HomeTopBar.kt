@@ -3,7 +3,6 @@ package com.shiftcalendar.app.ui.home
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -55,6 +54,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shiftcalendar.app.ui.theme.ShiftMotion
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -116,18 +116,18 @@ private fun ViewModeTopBar(
                         val isForward = targetState.isAfter(initialState)
                         val enter =
                             slideInVertically(
-                                animationSpec = tween(TITLE_ANIM_DURATION_MS),
+                                animationSpec = ShiftMotion.moveOffsetSpec(),
                                 initialOffsetY = { height ->
                                     if (isForward) height / SLIDE_OFFSET_DIVISOR else -height / SLIDE_OFFSET_DIVISOR
                                 },
-                            ) + fadeIn(animationSpec = tween(TITLE_ANIM_DURATION_MS))
+                            ) + fadeIn(animationSpec = ShiftMotion.enterFloatSpec())
                         val exit =
                             slideOutVertically(
-                                animationSpec = tween(EXIT_ANIM_DURATION_MS),
+                                animationSpec = ShiftMotion.moveOffsetSpec(),
                                 targetOffsetY = { height ->
                                     if (isForward) -height / SLIDE_OFFSET_DIVISOR else height / SLIDE_OFFSET_DIVISOR
                                 },
-                            ) + fadeOut(animationSpec = tween(EXIT_ANIM_DURATION_MS))
+                            ) + fadeOut(animationSpec = ShiftMotion.exitFloatSpec())
                         (enter togetherWith exit).using(SizeTransform(clip = false))
                     },
                     label = "month_title_anim",
@@ -144,15 +144,15 @@ private fun ViewModeTopBar(
             AnimatedVisibility(
                 visible = displayedMonth != todayMonth,
                 enter =
-                    fadeIn(animationSpec = tween(TODAY_BTN_ANIM_MS)) +
+                    fadeIn(animationSpec = ShiftMotion.enterFloatSpec()) +
                         scaleIn(
-                            animationSpec = tween(TODAY_BTN_ANIM_MS),
+                            animationSpec = ShiftMotion.enterFloatSpec(),
                             initialScale = TODAY_BTN_SCALE,
                         ),
                 exit =
-                    fadeOut(animationSpec = tween(EXIT_ANIM_DURATION_MS)) +
+                    fadeOut(animationSpec = ShiftMotion.exitFloatSpec()) +
                         scaleOut(
-                            animationSpec = tween(EXIT_ANIM_DURATION_MS),
+                            animationSpec = ShiftMotion.exitFloatSpec(),
                             targetScale = TODAY_BTN_SCALE,
                         ),
                 label = "today_btn_anim",
@@ -166,8 +166,8 @@ private fun ViewModeTopBar(
             }
             AnimatedVisibility(
                 visible = showOverflowMenu,
-                enter = fadeIn(animationSpec = tween(TODAY_BTN_ANIM_MS)),
-                exit = fadeOut(animationSpec = tween(EXIT_ANIM_DURATION_MS)),
+                enter = fadeIn(animationSpec = ShiftMotion.enterFloatSpec()),
+                exit = fadeOut(animationSpec = ShiftMotion.exitFloatSpec()),
                 label = "overflow_btn_anim",
             ) {
                 Box {
@@ -292,9 +292,6 @@ private fun DynamicTodayIcon(dayOfMonth: Int) {
     }
 }
 
-private const val TITLE_ANIM_DURATION_MS = 200
-private const val EXIT_ANIM_DURATION_MS = 140
-private const val TODAY_BTN_ANIM_MS = 180
 private const val TODAY_BTN_SCALE = 0.85f
 private const val SLIDE_OFFSET_DIVISOR = 3
 private const val TODAY_RING_SPAN_DP = 10
