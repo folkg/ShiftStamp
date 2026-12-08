@@ -116,19 +116,21 @@ private fun ViewModeTopBar(
                         val isForward = targetState.isAfter(initialState)
                         val enter =
                             slideInVertically(
-                                animationSpec = ShiftMotion.moveOffsetSpec(),
+                                animationSpec = ShiftMotion.enterOffsetSpec(),
                                 initialOffsetY = { height ->
                                     if (isForward) height / SLIDE_OFFSET_DIVISOR else -height / SLIDE_OFFSET_DIVISOR
                                 },
                             ) + fadeIn(animationSpec = ShiftMotion.enterFloatSpec())
                         val exit =
                             slideOutVertically(
-                                animationSpec = ShiftMotion.moveOffsetSpec(),
+                                animationSpec = ShiftMotion.exitOffsetSpec(),
                                 targetOffsetY = { height ->
                                     if (isForward) -height / SLIDE_OFFSET_DIVISOR else height / SLIDE_OFFSET_DIVISOR
                                 },
                             ) + fadeOut(animationSpec = ShiftMotion.exitFloatSpec())
-                        (enter togetherWith exit).using(SizeTransform(clip = false))
+                        (enter togetherWith exit).using(
+                            SizeTransform(clip = false) { _, _ -> ShiftMotion.moveSizeSpec() },
+                        )
                     },
                     label = "month_title_anim",
                 ) { month ->

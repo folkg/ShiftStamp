@@ -6,6 +6,8 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -21,6 +23,7 @@ import com.shiftcalendar.app.ui.home.HomeViewModel
 import com.shiftcalendar.app.ui.onboarding.OnboardingRoute
 import com.shiftcalendar.app.ui.settings.SettingsRoute
 import com.shiftcalendar.app.ui.shifttypes.ShiftTypesRoute
+import com.shiftcalendar.app.ui.theme.ShiftMotion
 
 @Composable
 fun ShiftCalendarNavHost(
@@ -32,6 +35,10 @@ fun ShiftCalendarNavHost(
         navController = navController,
         startDestination = startDestination,
         modifier = modifier,
+        enterTransition = { fadeIn(animationSpec = ShiftMotion.enterFloatSpec()) },
+        exitTransition = { fadeOut(animationSpec = ShiftMotion.exitFloatSpec()) },
+        popEnterTransition = { fadeIn(animationSpec = ShiftMotion.enterFloatSpec()) },
+        popExitTransition = { fadeOut(animationSpec = ShiftMotion.exitFloatSpec()) },
     ) {
         composable<AppRoute.Onboarding> {
             OnboardingRoute(
