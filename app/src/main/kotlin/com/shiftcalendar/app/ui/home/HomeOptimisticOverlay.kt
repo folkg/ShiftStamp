@@ -15,6 +15,7 @@ internal data class PendingShiftMutation(
     val token: Long,
     val assignment: ShiftAssignment?,
     val writeCompleted: Boolean = false,
+    val staleReconcileCount: Int = 0,
 )
 
 internal class HomeOptimisticOverlay {
@@ -65,12 +66,28 @@ internal class HomeOptimisticOverlay {
             var changed = false
             val next = current.toMutableMap()
             current.forEach { (date, entry) ->
-                if (entry.writeCompleted || matchesAuthoritative(entry.assignment, authoritative[date])) {
+                if (matchesAuthoritative(entry.assignment, authoritative[date])) {
                     next.remove(date)
+                    changed = true
+                } else if (entry.writeCompleted) {
+                    val attempts = entry.staleReconcileCount + 1
+                    if (attempts >= MAX_STALE_RECONCILE_ATTEMPTS) {
+                        next.remove(date)
+                    } else {
+                        next[date] = entry.copy(staleReconcileCount = attempts)
+                    }
                     changed = true
                 }
             }
             if (changed) next else current
+        }
+    }
+
+    fun clearCompleted() {
+        mutationsFlow.update { current ->
+            if (current.isEmpty()) return@update current
+            val remaining = current.filterValues { entry -> !entry.writeCompleted }
+            if (remaining.size == current.size) current else remaining
         }
     }
 
@@ -110,6 +127,10 @@ internal class HomeOptimisticOverlay {
             expected.hasCustomSchedule == actual.hasCustomSchedule &&
             expected.availability == actual.availability &&
             expected.note == actual.note
+    }
+
+    private companion object {
+        const val MAX_STALE_RECONCILE_ATTEMPTS = 4
     }
 }
 

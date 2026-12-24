@@ -137,13 +137,13 @@ internal class HomeBulkSession(
         val preOperation = dates.mapNotNull { date -> state.assignments[date]?.let { date to it } }.toMap()
         lastBulkUndo = BulkUndoEntry(affectedDates = dates, previousAssignments = preOperation)
         mutableUiState.update { current -> current.copy(entryMode = HomeEntryMode.View) }
+        onShowSnackbar("Applied ${shiftType.name} to ${dates.size} days", true)
         val optimisticChanges =
             dates.associateWith { date ->
                 createPendingAssignment(date = date, shiftType = shiftType, existingId = state.assignments[date]?.id)
             }
         runMutation(optimisticChanges) {
             val result = useCases.assignShifts.assignBatch(calendarId, dates, shiftType, state.assignments)
-            if (result is StoreResult.Success) onShowSnackbar("Applied ${shiftType.name} to ${dates.size} days", true)
             result to optimisticChanges
         }
     }
@@ -157,11 +157,11 @@ internal class HomeBulkSession(
         mutableUiState.update { current -> current.copy(entryMode = HomeEntryMode.View) }
         if (existing.isEmpty()) return
         lastBulkUndo = BulkUndoEntry(affectedDates = existing.keys, previousAssignments = existing)
+        onShowSnackbar("Removed ${existing.size} shifts", true)
         val optimisticChanges = existing.keys.associateWith { null }
         runMutation(optimisticChanges) {
             val ids = existing.values.map { assignment -> assignment.id }
             val result = useCases.assignShifts.clearIds(calendarId, ids)
-            if (result is StoreResult.Success) onShowSnackbar("Removed ${ids.size} shifts", true)
             result to optimisticChanges
         }
     }
@@ -213,12 +213,12 @@ internal class HomeBulkSession(
                         note = null,
                     )
             }
+        onShowSnackbar("Copied ${toApply.size} shifts", true)
         runMutation(optimisticChanges) {
             val result =
                 useCases.copyPreviousMonth.applyCopy(calendarId, toApply) { assignment ->
                     HomeUiMapper.resolveTitle(assignment, state.shiftTypesById)
                 }
-            if (result is StoreResult.Success) onShowSnackbar("Copied ${toApply.size} shifts", true)
             result to optimisticChanges
         }
     }

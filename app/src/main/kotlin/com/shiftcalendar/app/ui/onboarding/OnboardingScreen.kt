@@ -6,8 +6,16 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +46,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -74,6 +83,7 @@ import com.shiftcalendar.app.ui.components.hasWritableLocalCalendar
 import com.shiftcalendar.app.ui.home.formatDetailedSchedule
 import com.shiftcalendar.app.ui.shifttypes.ShiftTypeDraft
 import com.shiftcalendar.app.ui.shifttypes.ShiftTypeEditorDialog
+import com.shiftcalendar.app.ui.theme.ShiftMotion
 import com.shiftcalendar.core.domain.model.CalendarAccountCategory
 import com.shiftcalendar.core.domain.model.CalendarDescriptor
 import com.shiftcalendar.core.domain.model.CalendarId
@@ -150,22 +160,63 @@ fun OnboardingScreen(
     val context = LocalContext.current
     var showSyncHelp by remember { mutableStateOf(false) }
 
+    val previousStep =
+        when (uiState.step) {
+            OnboardingStep.PERMISSION,
+            OnboardingStep.TARGET_CALENDAR,
+            -> null
+
+            OnboardingStep.OVERLAY_CALENDARS -> OnboardingStep.TARGET_CALENDAR
+
+            OnboardingStep.STARTER_TYPES -> OnboardingStep.OVERLAY_CALENDARS
+        }
+    BackHandler(enabled = previousStep != null) {
+        previousStep?.let(onStepChange)
+    }
+
+    val targetProgress = (uiState.step.ordinal + 1f) / OnboardingStep.entries.size.toFloat()
+    val animatedProgress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = ShiftMotion.spatialDefault(),
+        label = "onboarding_step_progress",
+    )
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
-                title = { Text(text = "Set Up ShiftStamp") },
-            )
+            Column {
+                TopAppBar(
+                    title = { Text(text = "Set Up ShiftStamp") },
+                )
+                LinearProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         },
     ) { innerPadding ->
-        Box(
+        AnimatedContent(
+            targetState = uiState.step,
+            transitionSpec = {
+                val isForward = targetState.ordinal >= initialState.ordinal
+                val enter =
+                    slideInHorizontally(animationSpec = ShiftMotion.navSlideOffset()) { width ->
+                        if (isForward) width / ONBOARDING_SLIDE_DIVISOR else -width / ONBOARDING_SLIDE_DIVISOR
+                    } + fadeIn(animationSpec = ShiftMotion.navEnterFade())
+                val exit =
+                    slideOutHorizontally(animationSpec = ShiftMotion.navSlideOffset()) { width ->
+                        if (isForward) -width / ONBOARDING_SLIDE_DIVISOR else width / ONBOARDING_SLIDE_DIVISOR
+                    } + fadeOut(animationSpec = ShiftMotion.navExitFade())
+                enter togetherWith exit
+            },
             modifier =
                 Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
                     .padding(horizontal = 20.dp, vertical = 12.dp),
-        ) {
-            when (uiState.step) {
+            label = "onboarding_step_transition",
+        ) { step ->
+            when (step) {
                 OnboardingStep.PERMISSION -> {
                     PermissionStepContent(
                         onGrantPermission = onGrantPermission,
@@ -427,8 +478,12 @@ private fun OverlayCalendarsStepContent(
     onBack: () -> Unit,
     onNext: () -> Unit,
 ) {
-    val groupedOverlays = remember(uiState.calendars) { groupCalendarsByCategory(uiState.calendars) }
-    val hasUnsynced = uiState.calendars.any { cal -> !cal.isSynced }
+    val overlayCandidates =
+        remember(uiState.calendars, uiState.selectedTargetCalendarId) {
+            uiState.calendars.filter { cal -> cal.id != uiState.selectedTargetCalendarId }
+        }
+    val groupedOverlays = remember(overlayCandidates) { groupCalendarsByCategory(overlayCandidates) }
+    val hasUnsynced = overlayCandidates.any { cal -> !cal.isSynced }
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -653,3 +708,4 @@ private fun openAppSettings(context: Context) {
 }
 
 private const val DARK_TILE_INK_ARGB = 0xFF111318
+private const val ONBOARDING_SLIDE_DIVISOR = 6

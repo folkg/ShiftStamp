@@ -180,10 +180,19 @@ fun OverlayCalendarsPickerDialog(
     onToggle: (CalendarId) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    excludedCalendarId: CalendarId? = null,
     onRefresh: () -> Unit = {},
 ) {
-    val grouped = remember(calendars) { groupCalendarsByCategory(calendars) }
-    val hasUnsynced = calendars.any { cal -> !cal.isSynced }
+    val candidates =
+        remember(calendars, excludedCalendarId) {
+            if (excludedCalendarId == null) {
+                calendars
+            } else {
+                calendars.filter { cal -> cal.id != excludedCalendarId }
+            }
+        }
+    val grouped = remember(candidates) { groupCalendarsByCategory(candidates) }
+    val hasUnsynced = candidates.any { cal -> !cal.isSynced }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier.testTag("overlay_calendar_picker_dialog"),

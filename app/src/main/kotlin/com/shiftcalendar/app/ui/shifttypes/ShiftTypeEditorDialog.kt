@@ -1,5 +1,10 @@
 package com.shiftcalendar.app.ui.shifttypes
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.shiftcalendar.app.ui.components.CustomColorPickerDialog
 import com.shiftcalendar.app.ui.components.ShiftTimePickerDialog
 import com.shiftcalendar.app.ui.theme.ShiftColorPalette
+import com.shiftcalendar.app.ui.theme.ShiftMotion
 import com.shiftcalendar.core.domain.model.ArgbColor
 import com.shiftcalendar.core.domain.model.MinutesOfDay
 import com.shiftcalendar.core.domain.model.ShiftAvailability
@@ -269,24 +275,52 @@ private fun ScheduleEditorSection(
                 modifier = Modifier.testTag("type_all_day_switch"),
             )
         }
-        if (!isAllDay) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedButton(onClick = onPickStart, modifier = Modifier.weight(1f)) {
-                    Text(text = "Start ${startTime.formatted24h()}")
+        AnimatedVisibility(
+            visible = !isAllDay,
+            enter =
+                expandVertically(
+                    animationSpec = ShiftMotion.spatialIntSize(),
+                    expandFrom = Alignment.Top,
+                ) + fadeIn(animationSpec = ShiftMotion.effectEnterFloat()),
+            exit =
+                shrinkVertically(
+                    animationSpec = ShiftMotion.spatialIntSize(),
+                    shrinkTowards = Alignment.Top,
+                ) + fadeOut(animationSpec = ShiftMotion.effectExitFloat()),
+            label = "shift_type_timed_section",
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(onClick = onPickStart, modifier = Modifier.weight(1f)) {
+                        Text(text = "Start ${startTime.formatted24h()}")
+                    }
+                    OutlinedButton(onClick = onPickEnd, modifier = Modifier.weight(1f)) {
+                        Text(text = "End ${endTime.formatted24h()}")
+                    }
                 }
-                OutlinedButton(onClick = onPickEnd, modifier = Modifier.weight(1f)) {
-                    Text(text = "End ${endTime.formatted24h()}")
+                AnimatedVisibility(
+                    visible = endTime.value <= startTime.value,
+                    enter =
+                        expandVertically(
+                            animationSpec = ShiftMotion.spatialIntSize(),
+                            expandFrom = Alignment.Top,
+                        ) + fadeIn(animationSpec = ShiftMotion.effectEnterFloat()),
+                    exit =
+                        shrinkVertically(
+                            animationSpec = ShiftMotion.spatialIntSize(),
+                            shrinkTowards = Alignment.Top,
+                        ) + fadeOut(animationSpec = ShiftMotion.effectExitFloat()),
+                    label = "overnight_hint_visibility",
+                ) {
+                    Text(
+                        text = "+1 day (overnight shift)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
-            }
-            if (endTime.value <= startTime.value) {
-                Text(
-                    text = "+1 day (overnight shift)",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
             }
         }
     }
@@ -341,8 +375,8 @@ private fun ColorPickerSection(
             }
         }
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             ShiftColorPalette.presets.forEach { preset ->
                 val isSelected = preset == selectedColor
@@ -355,23 +389,32 @@ private fun ColorPickerSection(
                 Box(
                     modifier =
                         Modifier
-                            .size(30.dp)
+                            .size(SWATCH_TOUCH_TARGET_DP.dp)
                             .clip(CircleShape)
-                            .background(Color(preset.value))
-                            .border(
-                                width = if (isSelected) 2.dp else 0.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                                shape = CircleShape,
-                            ).clickable { onSelectColor(preset) },
+                            .clickable { onSelectColor(preset) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (isSelected) {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = null,
-                            tint = checkTint,
-                            modifier = Modifier.size(16.dp),
-                        )
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(SWATCH_VISUAL_SIZE_DP.dp)
+                                .clip(CircleShape)
+                                .background(Color(preset.value))
+                                .border(
+                                    width = if (isSelected) 2.dp else 0.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                    shape = CircleShape,
+                                ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = checkTint,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -390,4 +433,6 @@ private const val DEFAULT_END_MIN = 19 * 60
 private const val SUGGESTED_CODE_LEN = 3
 private const val PREVIEW_TILE_CORNER_DP = 9
 private const val PALETTE_ICON_SIZE_DP = 18
+private const val SWATCH_TOUCH_TARGET_DP = 44
+private const val SWATCH_VISUAL_SIZE_DP = 32
 private const val DARK_PREVIEW_TEXT_ARGB = 0xFF111318

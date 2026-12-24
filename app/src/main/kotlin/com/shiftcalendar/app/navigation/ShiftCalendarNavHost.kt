@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,10 +37,30 @@ fun ShiftCalendarNavHost(
         navController = navController,
         startDestination = startDestination,
         modifier = modifier,
-        enterTransition = { fadeIn(animationSpec = ShiftMotion.enterFloatSpec()) },
-        exitTransition = { fadeOut(animationSpec = ShiftMotion.exitFloatSpec()) },
-        popEnterTransition = { fadeIn(animationSpec = ShiftMotion.enterFloatSpec()) },
-        popExitTransition = { fadeOut(animationSpec = ShiftMotion.exitFloatSpec()) },
+        enterTransition = {
+            slideInHorizontally(
+                animationSpec = ShiftMotion.navSlideOffset(),
+                initialOffsetX = { fullWidth -> fullWidth / NAV_SLIDE_DIVISOR },
+            ) + fadeIn(animationSpec = ShiftMotion.navEnterFade())
+        },
+        exitTransition = {
+            slideOutHorizontally(
+                animationSpec = ShiftMotion.navSlideOffset(),
+                targetOffsetX = { fullWidth -> -fullWidth / NAV_SLIDE_DIVISOR },
+            ) + fadeOut(animationSpec = ShiftMotion.navExitFade())
+        },
+        popEnterTransition = {
+            slideInHorizontally(
+                animationSpec = ShiftMotion.navSlideOffset(),
+                initialOffsetX = { fullWidth -> -fullWidth / NAV_SLIDE_DIVISOR },
+            ) + fadeIn(animationSpec = ShiftMotion.navEnterFade())
+        },
+        popExitTransition = {
+            slideOutHorizontally(
+                animationSpec = ShiftMotion.navSlideOffset(),
+                targetOffsetX = { fullWidth -> fullWidth / NAV_SLIDE_DIVISOR },
+            ) + fadeOut(animationSpec = ShiftMotion.navExitFade())
+        },
     ) {
         composable<AppRoute.Onboarding> {
             OnboardingRoute(
@@ -96,3 +118,5 @@ fun ShiftCalendarNavHost(
         }
     }
 }
+
+private const val NAV_SLIDE_DIVISOR = 6

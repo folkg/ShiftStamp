@@ -145,6 +145,7 @@ data class HomeUiState(
     val selectedDayDetailDate: LocalDate? = null,
     val errorBanner: HomeErrorBanner = HomeErrorBanner.None,
     val snackbar: HomeSnackbar? = null,
+    val isInitialDataLoaded: Boolean = true,
 )
 
 sealed interface StampAction : HomeAction

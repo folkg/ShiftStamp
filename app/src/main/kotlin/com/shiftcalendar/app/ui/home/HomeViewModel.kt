@@ -73,7 +73,13 @@ class HomeViewModel
         private var transientWriteError: HomeErrorBanner? = null
 
         private val mutableUiState =
-            MutableStateFlow(HomeUiState(visibleMonth = YearMonth.from(initialToday), today = initialToday))
+            MutableStateFlow(
+                HomeUiState(
+                    visibleMonth = YearMonth.from(initialToday),
+                    today = initialToday,
+                    isInitialDataLoaded = false,
+                ),
+            )
         val uiState: StateFlow<HomeUiState> = mutableUiState.asStateFlow()
 
         private val stampSession =
@@ -149,6 +155,7 @@ class HomeViewModel
 
                 HomeAction.RefreshData -> {
                     transientWriteError = null
+                    optimisticOverlay.clearCompleted()
                     refreshTrigger.update { value -> value + 1L }
                 }
             }
@@ -246,6 +253,7 @@ class HomeViewModel
                     overlayEventsByDate = projection.overlayEventsByDate,
                     upcomingShift = optimisticUpcoming,
                     errorBanner = effectiveError,
+                    isInitialDataLoaded = true,
                 )
             }
             val signature =
@@ -402,14 +410,20 @@ class HomeViewModel
 
                 is HomeAction.ClearDayFromDetail -> {
                     val existing = state.assignments[action.date]
-                    mutableUiState.update { current -> current.copy(selectedDayDetailDate = null) }
                     if (existing != null) {
                         bulkSession.recordSingleClearUndo(action.date, existing)
+                        mutableUiState.update { current ->
+                            current.copy(
+                                selectedDayDetailDate = null,
+                                snackbar = HomeSnackbar(id = ++snackbarSeq, message = "Shift removed", canUndo = true),
+                            )
+                        }
                         runSerializedMutation(mapOf(action.date to null)) {
                             val result = useCases.assignShifts.clearIds(calendarId, listOf(existing.id))
-                            if (result is StoreResult.Success) showSnackbar("Shift removed", canUndo = true)
                             result to mapOf(action.date to null)
                         }
+                    } else {
+                        mutableUiState.update { current -> current.copy(selectedDayDetailDate = null) }
                     }
                 }
 
@@ -433,7 +447,17 @@ class HomeViewModel
                     note = existing?.note,
                 )
             bulkSession.recordSingleAssignUndo(action.date, existing)
-            mutableUiState.update { current -> current.copy(selectedDayDetailDate = null) }
+            mutableUiState.update { current ->
+                current.copy(
+                    selectedDayDetailDate = null,
+                    snackbar =
+                        HomeSnackbar(
+                            id = ++snackbarSeq,
+                            message = "${action.shiftType.name} assigned",
+                            canUndo = true,
+                        ),
+                )
+            }
             runSerializedMutation(mapOf(action.date to optimistic)) {
                 val result =
                     useCases.assignShifts.assignSingle(
@@ -445,7 +469,6 @@ class HomeViewModel
                     )
                 val resolved =
                     if (result is StoreResult.Success) {
-                        showSnackbar("${action.shiftType.name} assigned", canUndo = true)
                         mapOf(action.date to result.value)
                     } else {
                         emptyMap()
@@ -489,7 +512,7 @@ class HomeViewModel
                 is StoreResult.Failure -> {
                     val banner = HomeUiMapper.errorToBanner(result.error)
                     transientWriteError = banner
-                    mutableUiState.update { current -> current.copy(errorBanner = banner) }
+                    mutableUiState.update { current -> current.copy(errorBanner = banner, snackbar = null) }
                 }
             }
         }

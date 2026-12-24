@@ -211,6 +211,7 @@ fun SettingsScreen(
                 selectedIds = uiState.overlayCalendarIds,
                 onToggle = onToggleOverlayCalendar,
                 onDismiss = { showOverlayPicker = false },
+                excludedCalendarId = uiState.targetCalendarId,
                 onRefresh = onRefreshCalendars,
             )
         }

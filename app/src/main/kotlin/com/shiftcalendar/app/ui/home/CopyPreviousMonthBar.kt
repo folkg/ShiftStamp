@@ -14,6 +14,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
@@ -25,6 +27,7 @@ fun CopyPreviousMonthBar(
 ) {
     val activeEntries = mode.entries.filter { entry -> entry.targetDate !in mode.excludedDates }
     val overwriteCount = activeEntries.count { entry -> entry.existingTarget != null }
+    val haptics = LocalHapticFeedback.current
 
     Surface(
         modifier = modifier.fillMaxWidth().testTag("copy_preview_bar"),
@@ -57,7 +60,10 @@ fun CopyPreviousMonthBar(
                 Text(text = "Cancel")
             }
             Button(
-                onClick = { onAction(HomeAction.ApplyCopyPreviousMonth) },
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onAction(HomeAction.ApplyCopyPreviousMonth)
+                },
                 enabled = activeEntries.isNotEmpty(),
                 modifier = Modifier.testTag("apply_copy_btn"),
             ) {

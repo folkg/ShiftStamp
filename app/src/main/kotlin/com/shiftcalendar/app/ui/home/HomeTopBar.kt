@@ -7,8 +7,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -107,7 +109,9 @@ private fun ViewModeTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier =
                     Modifier
+                        .clip(RoundedCornerShape(TITLE_RIPPLE_CORNER_DP.dp))
                         .clickable { onAction(HomeAction.JumpToToday) }
+                        .padding(horizontal = TITLE_H_PADDING_DP.dp, vertical = TITLE_V_PADDING_DP.dp)
                         .testTag("month_title"),
             ) {
                 AnimatedContent(
@@ -115,21 +119,21 @@ private fun ViewModeTopBar(
                     transitionSpec = {
                         val isForward = targetState.isAfter(initialState)
                         val enter =
-                            slideInVertically(
-                                animationSpec = ShiftMotion.enterOffsetSpec(),
-                                initialOffsetY = { height ->
-                                    if (isForward) height / SLIDE_OFFSET_DIVISOR else -height / SLIDE_OFFSET_DIVISOR
+                            slideInHorizontally(
+                                animationSpec = ShiftMotion.spatialIntOffset(),
+                                initialOffsetX = { width ->
+                                    if (isForward) width / SLIDE_OFFSET_DIVISOR else -width / SLIDE_OFFSET_DIVISOR
                                 },
-                            ) + fadeIn(animationSpec = ShiftMotion.enterFloatSpec())
+                            ) + fadeIn(animationSpec = ShiftMotion.effectEnterFloat(delayMillis = TITLE_FADE_DELAY_MS))
                         val exit =
-                            slideOutVertically(
-                                animationSpec = ShiftMotion.exitOffsetSpec(),
-                                targetOffsetY = { height ->
-                                    if (isForward) -height / SLIDE_OFFSET_DIVISOR else height / SLIDE_OFFSET_DIVISOR
+                            slideOutHorizontally(
+                                animationSpec = ShiftMotion.spatialIntOffset(),
+                                targetOffsetX = { width ->
+                                    if (isForward) -width / SLIDE_OFFSET_DIVISOR else width / SLIDE_OFFSET_DIVISOR
                                 },
-                            ) + fadeOut(animationSpec = ShiftMotion.exitFloatSpec())
+                            ) + fadeOut(animationSpec = ShiftMotion.effectExitFloat())
                         (enter togetherWith exit).using(
-                            SizeTransform(clip = false) { _, _ -> ShiftMotion.moveSizeSpec() },
+                            SizeTransform(clip = true) { _, _ -> ShiftMotion.spatialIntSize() },
                         )
                     },
                     label = "month_title_anim",
@@ -146,15 +150,15 @@ private fun ViewModeTopBar(
             AnimatedVisibility(
                 visible = displayedMonth != todayMonth,
                 enter =
-                    fadeIn(animationSpec = ShiftMotion.enterFloatSpec()) +
+                    fadeIn(animationSpec = ShiftMotion.effectEnterFloat()) +
                         scaleIn(
-                            animationSpec = ShiftMotion.enterFloatSpec(),
+                            animationSpec = ShiftMotion.spatialFast(),
                             initialScale = TODAY_BTN_SCALE,
                         ),
                 exit =
-                    fadeOut(animationSpec = ShiftMotion.exitFloatSpec()) +
+                    fadeOut(animationSpec = ShiftMotion.effectExitFloat()) +
                         scaleOut(
-                            animationSpec = ShiftMotion.exitFloatSpec(),
+                            animationSpec = ShiftMotion.spatialFast(),
                             targetScale = TODAY_BTN_SCALE,
                         ),
                 label = "today_btn_anim",
@@ -168,8 +172,8 @@ private fun ViewModeTopBar(
             }
             AnimatedVisibility(
                 visible = showOverflowMenu,
-                enter = fadeIn(animationSpec = ShiftMotion.enterFloatSpec()),
-                exit = fadeOut(animationSpec = ShiftMotion.exitFloatSpec()),
+                enter = fadeIn(animationSpec = ShiftMotion.effectEnterFloat()),
+                exit = fadeOut(animationSpec = ShiftMotion.effectExitFloat()),
                 label = "overflow_btn_anim",
             ) {
                 Box {
@@ -294,8 +298,12 @@ private fun DynamicTodayIcon(dayOfMonth: Int) {
     }
 }
 
-private const val TODAY_BTN_SCALE = 0.85f
-private const val SLIDE_OFFSET_DIVISOR = 3
+private const val TODAY_BTN_SCALE = 0.8f
+private const val SLIDE_OFFSET_DIVISOR = 4
+private const val TITLE_FADE_DELAY_MS = 45
+private const val TITLE_RIPPLE_CORNER_DP = 8
+private const val TITLE_H_PADDING_DP = 4
+private const val TITLE_V_PADDING_DP = 2
 private const val TODAY_RING_SPAN_DP = 10
 private const val TODAY_RING_WIDTH_DP = 2
 private const val TODAY_RING_HEIGHT_DP = 2

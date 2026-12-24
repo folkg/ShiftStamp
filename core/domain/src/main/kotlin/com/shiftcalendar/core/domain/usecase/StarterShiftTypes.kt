@@ -15,7 +15,7 @@ public object StarterShiftTypes {
     private const val DAY_END_MINUTES = 19 * 60
     private const val NIGHT_START_MINUTES = 19 * 60
     private const val NIGHT_END_MINUTES = 7 * 60
-    private const val DAY_COLOR = 0xFF1E88E5.toInt()
+    private const val DAY_COLOR = 0xFF1976D2.toInt()
     private const val NIGHT_COLOR = 0xFF5E35B1.toInt()
     private const val OFF_COLOR = 0xFF2E7D32.toInt()
 

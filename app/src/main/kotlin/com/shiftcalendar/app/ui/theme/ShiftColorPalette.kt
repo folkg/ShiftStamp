@@ -8,7 +8,7 @@ import kotlinx.collections.immutable.persistentListOf
 object ShiftColorPalette {
     val presets: ImmutableList<ArgbColor> =
         persistentListOf(
-            ArgbColor(0xFF1E88E5.toInt()), // Cobalt Blue
+            ArgbColor(0xFF1976D2.toInt()), // Cobalt Blue (WCAG AA with white text)
             ArgbColor(0xFF5E35B1.toInt()), // Deep Indigo
             ArgbColor(0xFF2E7D32.toInt()), // Forest Green
             ArgbColor(0xFF00897B.toInt()), // Teal

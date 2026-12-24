@@ -1,5 +1,12 @@
 package com.shiftcalendar.app.ui.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,11 +43,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shiftcalendar.app.ui.theme.ShiftMotion
 import com.shiftcalendar.core.domain.model.ShiftType
 import com.shiftcalendar.core.domain.time.ScheduleCalculator
 import kotlinx.collections.immutable.ImmutableList
@@ -54,6 +64,7 @@ fun StampModeBar(
     onAction: (HomeAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalHapticFeedback.current
     Surface(
         modifier = modifier.fillMaxWidth().testTag("stamp_mode_bar"),
         tonalElevation = 4.dp,
@@ -77,12 +88,18 @@ fun StampModeBar(
                 shiftTypes.forEach { shiftType ->
                     ShiftPaletteButton(
                         shiftType = shiftType,
-                        onClick = { onAction(HomeAction.StampShift(shiftType)) },
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onAction(HomeAction.StampShift(shiftType))
+                        },
                         modifier = Modifier.testTag("stamp_btn_${shiftType.shortCode.value}"),
                     )
                 }
                 RemovePaletteTile(
-                    onClick = { onAction(HomeAction.StampClearAndNext) },
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onAction(HomeAction.StampClearAndNext)
+                    },
                     enabled = hasShiftOnCursor,
                     modifier = Modifier.testTag("stamp_clear_next_btn"),
                 )
@@ -96,6 +113,7 @@ private fun StampControlRow(
     mode: HomeEntryMode.Stamp,
     onAction: (HomeAction) -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -106,22 +124,46 @@ private fun StampControlRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(
-                onClick = { onAction(HomeAction.StampBack) },
-                modifier = Modifier.size(COMPACT_ICON_BTN_DP.dp).testTag("stamp_back_btn"),
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onAction(HomeAction.StampBack)
+                },
+                modifier = Modifier.testTag("stamp_back_btn"),
             ) {
                 Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
-            Text(
-                text = formatDateHeader(mode.cursorDate),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).testTag("stamp_cursor_label"),
-            )
+            AnimatedContent(
+                targetState = mode.cursorDate,
+                transitionSpec = {
+                    val isForward = targetState.isAfter(initialState)
+                    val enter =
+                        slideInHorizontally(animationSpec = ShiftMotion.spatialFastIntOffset()) { width ->
+                            if (isForward) width / CURSOR_SLIDE_DIVISOR else -width / CURSOR_SLIDE_DIVISOR
+                        } + fadeIn(animationSpec = ShiftMotion.effectEnterFloat())
+                    val exit =
+                        slideOutHorizontally(animationSpec = ShiftMotion.spatialFastIntOffset()) { width ->
+                            if (isForward) -width / CURSOR_SLIDE_DIVISOR else width / CURSOR_SLIDE_DIVISOR
+                        } + fadeOut(animationSpec = ShiftMotion.effectExitFloat())
+                    (enter togetherWith exit).using(SizeTransform(clip = true))
+                },
+                modifier = Modifier.weight(1f, fill = false),
+                label = "stamp_cursor_date_anim",
+            ) { cursorDate ->
+                Text(
+                    text = formatDateHeader(cursorDate),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("stamp_cursor_label"),
+                )
+            }
             IconButton(
-                onClick = { onAction(HomeAction.StampSkip) },
-                modifier = Modifier.size(COMPACT_ICON_BTN_DP.dp).testTag("stamp_skip_btn"),
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onAction(HomeAction.StampSkip)
+                },
+                modifier = Modifier.testTag("stamp_skip_btn"),
             ) {
                 Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Skip")
             }
@@ -131,9 +173,12 @@ private fun StampControlRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             IconButton(
-                onClick = { onAction(HomeAction.StampUndo) },
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onAction(HomeAction.StampUndo)
+                },
                 enabled = mode.canUndo,
-                modifier = Modifier.size(COMPACT_ICON_BTN_DP.dp).testTag("stamp_undo_btn"),
+                modifier = Modifier.testTag("stamp_undo_btn"),
             ) {
                 Icon(imageVector = Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
             }
@@ -280,7 +325,7 @@ fun ShiftPaletteButton(
 
 private const val PALETTE_DARK_TEXT_ARGB = 0xFF111318
 private const val ACTION_ICON_SIZE_DP = 18
-private const val COMPACT_ICON_BTN_DP = 40
+private const val CURSOR_SLIDE_DIVISOR = 4
 private const val PALETTE_TILE_MIN_WIDTH_DP = 64
 private const val PALETTE_TILE_MIN_HEIGHT_DP = 52
 private const val PALETTE_TOP_SLOT_DP = 20

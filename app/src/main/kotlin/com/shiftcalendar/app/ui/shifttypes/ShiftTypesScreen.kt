@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shiftcalendar.app.ui.home.formatDetailedSchedule
+import com.shiftcalendar.app.ui.theme.ShiftMotion
 import com.shiftcalendar.core.domain.model.ShiftType
 import com.shiftcalendar.core.domain.time.ScheduleCalculator
 
@@ -122,7 +122,13 @@ fun ShiftTypesScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding =
+                        PaddingValues(
+                            start = 16.dp,
+                            top = 16.dp,
+                            end = 16.dp,
+                            bottom = FAB_CLEARANCE_BOTTOM_DP.dp,
+                        ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     itemsIndexed(
@@ -137,6 +143,10 @@ fun ShiftTypesScreen(
                             onMoveDown = { onMoveType(index, 1) },
                             onEdit = { editingType = shiftType },
                             onDelete = { onRequestDelete(shiftType) },
+                            modifier =
+                                Modifier.animateItem(
+                                    placementSpec = ShiftMotion.spatialIntOffset(),
+                                ),
                         )
                     }
                 }
@@ -205,6 +215,7 @@ private fun ShiftTypeRowCard(
     onMoveDown: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val fgColor =
         if (ScheduleCalculator.shouldUseLightForeground(shiftType.color)) {
@@ -213,7 +224,10 @@ private fun ShiftTypeRowCard(
             Color(DARK_TILE_INK_ARGB)
         }
 
-    Card(modifier = Modifier.fillMaxWidth().testTag("type_row_${shiftType.shortCode.value}")) {
+    Card(
+        onClick = onEdit,
+        modifier = modifier.fillMaxWidth().testTag("type_row_${shiftType.shortCode.value}"),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -251,9 +265,6 @@ private fun ShiftTypeRowCard(
             IconButton(onClick = onMoveDown, enabled = canMoveDown) {
                 Icon(imageVector = Icons.Filled.ArrowDownward, contentDescription = "Move down")
             }
-            IconButton(onClick = onEdit, modifier = Modifier.testTag("edit_type_${shiftType.shortCode.value}")) {
-                Icon(imageVector = Icons.Filled.Edit, contentDescription = "Edit")
-            }
             IconButton(onClick = onDelete, modifier = Modifier.testTag("delete_type_${shiftType.shortCode.value}")) {
                 Icon(imageVector = Icons.Filled.DeleteOutline, contentDescription = "Delete")
             }
@@ -261,4 +272,5 @@ private fun ShiftTypeRowCard(
     }
 }
 
+private const val FAB_CLEARANCE_BOTTOM_DP = 88
 private const val DARK_TILE_INK_ARGB = 0xFF111318

@@ -1,5 +1,10 @@
 package com.shiftcalendar.app.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -48,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shiftcalendar.app.ui.components.ReadOnlyCalendarBadge
 import com.shiftcalendar.app.ui.components.ShiftTimePickerDialog
+import com.shiftcalendar.app.ui.theme.ShiftMotion
 import com.shiftcalendar.core.domain.model.ExternalCalendarEvent
 import com.shiftcalendar.core.domain.model.MinutesOfDay
 import com.shiftcalendar.core.domain.model.ShiftAssignment
@@ -67,10 +74,14 @@ fun DayDetailSheet(
     overlayEvents: ImmutableList<ExternalCalendarEvent>,
     onAction: (HomeAction) -> Unit,
     modifier: Modifier = Modifier,
+    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     isReadOnly: Boolean = false,
 ) {
     var isEditingInstance by remember(date, assignment?.id) { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var lastEditableAssignment by remember(date) { mutableStateOf(assignment) }
+    if (assignment != null) {
+        lastEditableAssignment = assignment
+    }
 
     ModalBottomSheet(
         onDismissRequest = { onAction(HomeAction.CloseDayDetail) },
@@ -109,9 +120,23 @@ fun DayDetailSheet(
                 onClear = { onAction(HomeAction.ClearDayFromDetail(date)) },
             )
 
-            if (!isReadOnly && isEditingInstance && assignment != null) {
+            AnimatedVisibility(
+                visible = !isReadOnly && isEditingInstance && assignment != null,
+                enter =
+                    expandVertically(
+                        animationSpec = ShiftMotion.spatialIntSize(),
+                        expandFrom = Alignment.Top,
+                    ) + fadeIn(animationSpec = ShiftMotion.effectEnterFloat()),
+                exit =
+                    shrinkVertically(
+                        animationSpec = ShiftMotion.spatialIntSize(),
+                        shrinkTowards = Alignment.Top,
+                    ) + fadeOut(animationSpec = ShiftMotion.effectExitFloat()),
+                label = "instance_edit_form_visibility",
+            ) {
+                val editable = assignment ?: lastEditableAssignment ?: return@AnimatedVisibility
                 InstanceEditForm(
-                    assignment = assignment,
+                    assignment = editable,
                     onSave = { schedule, availability, note ->
                         onAction(HomeAction.SaveInstanceEdit(date, schedule, availability, note))
                         isEditingInstance = false
@@ -274,6 +299,15 @@ private fun QuickAssignRow(
                 FilterChip(
                     selected = type.id == selectedTypeId,
                     onClick = { onSelectType(type) },
+                    leadingIcon = {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(CHIP_DOT_SIZE_DP.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(type.color.value)),
+                        )
+                    },
                     label = { Text(text = "${type.shortCode.value} · ${type.name}") },
                     modifier = Modifier.testTag("detail_chip_${type.shortCode.value}"),
                 )
@@ -318,7 +352,20 @@ private fun InstanceEditForm(
                 Text(text = "All day")
                 Switch(checked = isAllDay, onCheckedChange = { checked -> isAllDay = checked })
             }
-            if (!isAllDay) {
+            AnimatedVisibility(
+                visible = !isAllDay,
+                enter =
+                    expandVertically(
+                        animationSpec = ShiftMotion.spatialIntSize(),
+                        expandFrom = Alignment.Top,
+                    ) + fadeIn(animationSpec = ShiftMotion.effectEnterFloat()),
+                exit =
+                    shrinkVertically(
+                        animationSpec = ShiftMotion.spatialIntSize(),
+                        shrinkTowards = Alignment.Top,
+                    ) + fadeOut(animationSpec = ShiftMotion.effectExitFloat()),
+                label = "instance_timed_controls",
+            ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { pickingStart = true }, modifier = Modifier.weight(1f)) {
                         Text(text = "Start: ${startMin.formatted24h()}")
@@ -433,6 +480,7 @@ private fun OverlayEventsSection(overlayEvents: ImmutableList<ExternalCalendarEv
     }
 }
 
+private const val CHIP_DOT_SIZE_DP = 10
 private const val DEFAULT_START_MINUTES = 7 * 60
 private const val DEFAULT_END_MINUTES = 19 * 60
 private const val FALLBACK_GRAY_ARGB = 0xFF78909C.toInt()
