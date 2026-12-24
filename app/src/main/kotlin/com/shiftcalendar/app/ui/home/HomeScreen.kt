@@ -2,7 +2,9 @@ package com.shiftcalendar.app.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,9 +15,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -42,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -356,55 +364,85 @@ private fun HomeBottomBar(
     onAction: (HomeAction) -> Unit,
 ) {
     var lastActiveMode by remember { mutableStateOf<HomeEntryMode?>(null) }
-    if (entryMode != HomeEntryMode.View) {
+    val isModeActive = entryMode != HomeEntryMode.View
+    if (isModeActive) {
         lastActiveMode = entryMode
     }
 
-    AnimatedVisibility(
-        visible = entryMode != HomeEntryMode.View,
-        enter =
-            expandVertically(
-                animationSpec = ShiftMotion.spatialIntSize(),
-                expandFrom = Alignment.Top,
-            ) + fadeIn(animationSpec = ShiftMotion.effectEnterFloat()),
-        exit =
-            shrinkVertically(
-                animationSpec = ShiftMotion.spatialIntSize(),
-                shrinkTowards = Alignment.Top,
-            ) + fadeOut(animationSpec = ShiftMotion.effectExitFloat()),
-        label = "home_bottom_bar_visibility",
+    val barSurfaceColor by animateColorAsState(
+        targetValue =
+            if (isModeActive) {
+                MaterialTheme.colorScheme.surfaceColorAtElevation(BOTTOM_BAR_TONAL_ELEVATION_DP.dp)
+            } else {
+                Color.Transparent
+            },
+        animationSpec = ShiftMotion.effectColor(),
+        label = "home_bottom_bar_bg",
+    )
+    val barShadowElevation by animateDpAsState(
+        targetValue = if (isModeActive) BOTTOM_BAR_SHADOW_ELEVATION_DP.dp else 0.dp,
+        animationSpec = ShiftMotion.spatialDp(),
+        label = "home_bottom_bar_shadow",
+    )
+
+    // Keep the navigation-bar inset spacer permanently inside bottomBar so Scaffold's
+    // bottom inset smoothly interpolates between [navBarInset] and [barHeight + navBarInset]
+    // and never dips below the gesture bar on exit.
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = barSurfaceColor,
+        shadowElevation = barShadowElevation,
     ) {
-        when (val activeMode = if (entryMode != HomeEntryMode.View) entryMode else lastActiveMode) {
-            is HomeEntryMode.Stamp -> {
-                StampModeBar(
-                    mode = activeMode,
-                    shiftTypes = uiState.shiftTypes,
-                    hasShiftOnCursor = uiState.assignments.containsKey(activeMode.cursorDate),
-                    onAction = onAction,
-                )
-            }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AnimatedVisibility(
+                visible = isModeActive,
+                enter =
+                    expandVertically(
+                        animationSpec = ShiftMotion.spatialIntSize(),
+                        expandFrom = Alignment.Top,
+                    ) + fadeIn(animationSpec = ShiftMotion.effectEnterFloat()),
+                exit =
+                    shrinkVertically(
+                        animationSpec = ShiftMotion.spatialIntSize(),
+                        shrinkTowards = Alignment.Top,
+                    ) + fadeOut(animationSpec = ShiftMotion.effectExitFloat()),
+                label = "home_bottom_bar_visibility",
+            ) {
+                when (val activeMode = if (isModeActive) entryMode else lastActiveMode) {
+                    is HomeEntryMode.Stamp -> {
+                        StampModeBar(
+                            mode = activeMode,
+                            shiftTypes = uiState.shiftTypes,
+                            hasShiftOnCursor = uiState.assignments.containsKey(activeMode.cursorDate),
+                            onAction = onAction,
+                        )
+                    }
 
-            is HomeEntryMode.MultiSelect -> {
-                MultiSelectBar(
-                    mode = activeMode,
-                    shiftTypes = uiState.shiftTypes,
-                    hasRemovableShifts = activeMode.selectedDates.any { date -> uiState.assignments.containsKey(date) },
-                    onAction = onAction,
-                )
-            }
+                    is HomeEntryMode.MultiSelect -> {
+                        MultiSelectBar(
+                            mode = activeMode,
+                            shiftTypes = uiState.shiftTypes,
+                            hasRemovableShifts =
+                                activeMode.selectedDates.any { date -> uiState.assignments.containsKey(date) },
+                            onAction = onAction,
+                        )
+                    }
 
-            is HomeEntryMode.CopyPreview -> {
-                CopyPreviousMonthBar(
-                    mode = activeMode,
-                    onAction = onAction,
-                )
-            }
+                    is HomeEntryMode.CopyPreview -> {
+                        CopyPreviousMonthBar(
+                            mode = activeMode,
+                            onAction = onAction,
+                        )
+                    }
 
-            HomeEntryMode.View,
-            null,
-            -> {
-                Unit
+                    HomeEntryMode.View,
+                    null,
+                    -> {
+                        Unit
+                    }
+                }
             }
+            Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
 }
@@ -519,3 +557,5 @@ private const val FAB_ANIM_SCALE = 0.88f
 private const val FAB_ENTER_DELAY_MS = 60
 private const val FAB_RESTING_END_MARGIN_DP = 16
 private const val FAB_RESTING_BOTTOM_MARGIN_DP = 16
+private const val BOTTOM_BAR_TONAL_ELEVATION_DP = 4
+private const val BOTTOM_BAR_SHADOW_ELEVATION_DP = 6

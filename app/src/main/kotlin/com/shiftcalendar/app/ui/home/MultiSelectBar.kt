@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -49,8 +49,7 @@ fun MultiSelectBar(
     val haptics = LocalHapticFeedback.current
     Surface(
         modifier = modifier.fillMaxWidth().testTag("multi_select_bar"),
-        tonalElevation = 4.dp,
-        shadowElevation = 6.dp,
+        color = Color.Transparent,
     ) {
         AnimatedContent(
             targetState = mode.pendingReplaceType != null,
@@ -63,7 +62,6 @@ fun MultiSelectBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             label = "multi_select_bar_mode",
         ) { isConfirmingReplace ->
