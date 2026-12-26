@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -65,11 +66,12 @@ fun MonthlyShiftSummaryStrip(
     displayedMonth: YearMonth? = null,
 ) {
     val locale = LocalLocale.current.platformLocale
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(STRIP_HEIGHT_DP.dp),
+                .height((STRIP_HEIGHT_DP * fontScale).dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         AnimatedContent(

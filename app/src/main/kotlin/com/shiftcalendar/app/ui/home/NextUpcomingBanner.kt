@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,11 +49,12 @@ fun NextUpcomingBanner(
     modifier: Modifier = Modifier,
 ) {
     val pillShape = RoundedCornerShape(BANNER_PILL_PERCENT)
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(BANNER_SLOT_HEIGHT_DP.dp)
+                .height((BANNER_SLOT_HEIGHT_DP * fontScale).dp)
                 .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
         AnimatedContent(

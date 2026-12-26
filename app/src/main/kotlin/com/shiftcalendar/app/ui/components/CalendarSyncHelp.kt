@@ -99,7 +99,7 @@ fun CalendarSyncHelpDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = "ShiftStamp reads and writes directly through your device's calendars:",
+                    text = "Shifts reads and writes directly through your device's calendars:",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

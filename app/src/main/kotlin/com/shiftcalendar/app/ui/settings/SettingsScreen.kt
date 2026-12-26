@@ -79,7 +79,7 @@ fun SettingsRoute(
         onRefreshCalendars = viewModel::refreshCalendars,
         onCreateLocalCalendar = viewModel::createLocalCalendar,
         onSelectWeekStart = viewModel::setWeekStart,
-        onTriggerExport = { exportLauncher.launch("shiftstamp-backup.json") },
+        onTriggerExport = { exportLauncher.launch("shifts-backup.json") },
         onTriggerImport = { importLauncher.launch(arrayOf("application/json", "text/plain")) },
         onDismissStatus = viewModel::dismissStatus,
         modifier = modifier,

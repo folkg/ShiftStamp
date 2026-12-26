@@ -29,6 +29,14 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Cache Robolectric SDK artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-m2-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-m2-
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -55,20 +63,20 @@ jobs:
         run: |
           TAG="${{ inputs.tag || github.ref_name }}"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/ShiftStamp-${TAG}.apk"
-          cp app/build/outputs/bundle/release/app-release.aab "dist/ShiftStamp-${TAG}.aab"
-          (cd dist && sha256sum "ShiftStamp-${TAG}.apk" "ShiftStamp-${TAG}.aab" > sha256sums.txt)
+          cp app/build/outputs/apk/release/app-release.apk "dist/Shifts-${TAG}.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "dist/Shifts-${TAG}.aab"
+          (cd dist && sha256sum "Shifts-${TAG}.apk" "Shifts-${TAG}.aab" > sha256sums.txt)
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.stage.outputs.tag }}
-          name: ShiftStamp ${{ steps.stage.outputs.tag }}
+          name: Shifts ${{ steps.stage.outputs.tag }}
           generate_release_notes: true
           files: |
-            dist/ShiftStamp-*.apk
-            dist/ShiftStamp-*.aab
+            dist/Shifts-*.apk
+            dist/Shifts-*.aab
             dist/sha256sums.txt
 
       - name: Remove decoded keystore

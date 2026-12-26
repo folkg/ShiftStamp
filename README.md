@@ -1,6 +1,6 @@
-# ShiftStamp
+# Shifts
 
-An offline-first Android shift calendar app written in Kotlin + Jetpack Compose. ShiftStamp reads and writes shifts directly into Android's system `CalendarProvider`, so shifts work offline and automatically sync through whichever calendar account you pick (Google Calendar, Outlook with calendar sync enabled, DAVx5/CalDAV, or local-only).
+An offline-first Android shift calendar app written in Kotlin + Jetpack Compose. Shifts reads and writes shifts directly into Android's system `CalendarProvider`, so shifts work offline and automatically sync through whichever calendar account you pick (Google Calendar, Outlook with calendar sync enabled, DAVx5/CalDAV, or local-only).
 
 ## Architecture
 
@@ -26,4 +26,4 @@ Signing credentials are read from either `~/.shift-calendar-release/signing.prop
    - `SHIFT_KEY_ALIAS`
    - `SHIFT_KEY_PASSWORD`
 2. Push a version tag such as `v1.0.0` (or trigger the **Release** workflow manually).
-3. GitHub Actions runs `./gradlew verifyAll assembleRelease bundleRelease` and publishes `ShiftStamp-<tag>.apk`, `ShiftStamp-<tag>.aab`, and `sha256sums.txt` to GitHub Releases. Users can track your repository URL in **Obtainium** for automatic APK updates.
+3. GitHub Actions runs `./gradlew verifyAll assembleRelease bundleRelease` and publishes `Shifts-<tag>.apk`, `Shifts-<tag>.aab`, and `sha256sums.txt` to GitHub Releases. Users can track your repository URL in **Obtainium** for automatic APK updates.

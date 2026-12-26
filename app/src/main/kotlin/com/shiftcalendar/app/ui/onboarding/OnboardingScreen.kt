@@ -186,7 +186,7 @@ fun OnboardingScreen(
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text(text = "Set Up ShiftStamp") },
+                    title = { Text(text = "Set Up Shifts") },
                 )
                 LinearProgressIndicator(
                     progress = { animatedProgress },
@@ -298,7 +298,7 @@ private fun PermissionStepContent(
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text =
-                "ShiftStamp reads and writes events in the device calendar you choose so your shifts " +
+                "Shifts reads and writes events in the device calendar you choose so your shifts " +
                     "work offline and sync seamlessly with any connected calendar account.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
